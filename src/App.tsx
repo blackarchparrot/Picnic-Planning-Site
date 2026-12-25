@@ -98,6 +98,21 @@ export default function App() {
     void initSession();
   }, [initSession]);
 
+  const refreshLiveState = useCallback(async () => {
+    try {
+      const live = await api.getState();
+      setState((prev) => {
+        if (!prev) return live;
+        return {
+          ...live,
+          my_response: live.my_response ?? prev.my_response,
+        };
+      });
+    } catch {
+      // keep existing UI state if offline momentarily
+    }
+  }, []);
+
   // Real-time SSE updates (instant menu/photo/vote sync across all devices)
   useEffect(() => {
     if (loading) return;
@@ -118,8 +133,22 @@ export default function App() {
         // ignore bad chunk
       }
     });
-    return () => source.close();
-  }, [loading, uid]);
+    source.onerror = () => {
+      void refreshLiveState();
+    };
+    const onFocusOrVisible = () => {
+      if (document.visibilityState === 'visible') {
+        void refreshLiveState();
+      }
+    };
+    window.addEventListener('focus', onFocusOrVisible);
+    document.addEventListener('visibilitychange', onFocusOrVisible);
+    return () => {
+      source.close();
+      window.removeEventListener('focus', onFocusOrVisible);
+      document.removeEventListener('visibilitychange', onFocusOrVisible);
+    };
+  }, [loading, uid, refreshLiveState]);
 
   // Selection Handlers
   function handleChangeQty(item: FoodItem, delta: number) {
@@ -222,9 +251,13 @@ export default function App() {
   if (pathname === '/sunny' || pathname.startsWith('/sunny/')) {
     return (
       <SunnyAdminPage
+        onMenuChanged={() => {
+          void refreshLiveState();
+        }}
         onBackHome={() => {
           window.history.pushState({}, '', '/');
           setPathname('/');
+          void refreshLiveState();
         }}
       />
     );

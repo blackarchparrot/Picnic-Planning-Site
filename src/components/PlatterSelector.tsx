@@ -56,6 +56,7 @@ export function PlatterSelector({
               <div className="relative aspect-[4/3] w-full overflow-hidden bg-[#FFF3CC]/40">
                 {platter.image_url && !failedImages.has(platter.image_url) ? (
                   <img
+                    key={platter.image_url}
                     src={platter.image_url}
                     alt={platter.name}
                     loading="lazy"

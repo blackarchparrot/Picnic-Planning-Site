@@ -1,5 +1,5 @@
-import { useState, type FormEvent } from 'react';
-import { Link2, Plus, Trash2, Utensils, X } from 'lucide-react';
+import { useEffect, useState, type FormEvent } from 'react';
+import { ImagePlus, Link2, Loader2, Plus, Trash2, Utensils, X } from 'lucide-react';
 import type { CombinationImage, FoodItem } from '../shared/types';
 import { api } from '../lib/api';
 import { isValidImageUrl } from '../lib/firebase';
@@ -24,6 +24,8 @@ export function CombinationImageManager({
   const [fallbackUrl, setFallbackUrl] = useState('');
   const [priority, setPriority] = useState('10');
   const [previewFailed, setPreviewFailed] = useState(false);
+  const [uploadingMain, setUploadingMain] = useState(false);
+  const [uploadingFallback, setUploadingFallback] = useState(false);
 
   const lunchSelectable = foodItems.filter(
     (i) => i.category === 'lunch_base' || i.category === 'lunch_protein' || i.category === 'lunch_extra',
@@ -42,7 +44,7 @@ export function CombinationImageManager({
     const cleanMain = imageUrl.trim();
     const cleanFallback = fallbackUrl.trim();
     if (selectedIds.length === 0 || !cleanMain || !isValidImageUrl(cleanMain) || !isValidImageUrl(cleanFallback)) {
-      onFeedback('err', 'Select at least one ingredient and enter a valid https:// image URL.');
+      onFeedback('err', 'Select at least one ingredient and upload or paste a valid image.');
       return;
     }
     try {
@@ -60,7 +62,7 @@ export function CombinationImageManager({
       setFallbackUrl('');
       setPreviewFailed(false);
       await onChanged();
-      onFeedback('ok', 'Saved new food combination image!');
+      onFeedback('ok', 'Saved new food combination image live!');
     } catch (err) {
       onFeedback('err', err instanceof Error ? err.message : 'Could not save combination.');
     }
@@ -72,7 +74,7 @@ export function CombinationImageManager({
         <div>
           <h3 className="font-display text-xl font-semibold text-[#1F3024]">Add Food Combination Image</h3>
           <p className="text-xs text-[#586B5D]">
-            Whenever participants pick these ingredients on their lunch plate, this direct image URL automatically appears.
+            Whenever participants pick these ingredients on their lunch plate, this photo automatically appears. Upload directly from your phone or paste an <span className="font-mono">https://</span> URL.
           </p>
         </div>
 
@@ -123,6 +125,69 @@ export function CombinationImageManager({
         </div>
 
         <div className="grid gap-3 sm:grid-cols-3">
+          <label className="flex min-h-[44px] cursor-pointer items-center justify-center gap-2 rounded-xl border border-dashed border-[#246A42] bg-[#EAF4EC]/70 px-3 text-xs font-semibold text-[#246A42] hover:bg-[#EAF4EC]">
+            {uploadingMain ? <Loader2 className="h-4 w-4 animate-spin" /> : <ImagePlus className="h-4 w-4" />}
+            {uploadingMain ? 'Uploading…' : imageUrl ? 'Replace Main Photo' : 'Upload Combo Photo'}
+            <input
+              type="file"
+              accept="image/jpeg,image/png,image/webp,image/gif"
+              className="hidden"
+              disabled={uploadingMain}
+              onChange={async (e) => {
+                const file = e.target.files?.[0];
+                e.target.value = '';
+                if (!file) return;
+                setUploadingMain(true);
+                try {
+                  const url = await api.uploadFoodImage(file);
+                  setImageUrl(url);
+                  setPreviewFailed(false);
+                  onFeedback('ok', 'Combination photo uploaded!');
+                } catch (err) {
+                  onFeedback('err', err instanceof Error ? err.message : 'Upload failed.');
+                } finally {
+                  setUploadingMain(false);
+                }
+              }}
+            />
+          </label>
+
+          <label className="flex min-h-[44px] cursor-pointer items-center justify-center gap-2 rounded-xl border border-dashed border-[#EAE1CE] bg-[#FFF9EF] px-3 text-xs font-medium text-[#586B5D] hover:border-[#246A42]">
+            {uploadingFallback ? <Loader2 className="h-4 w-4 animate-spin" /> : <ImagePlus className="h-4 w-4" />}
+            {uploadingFallback ? 'Uploading…' : fallbackUrl ? 'Fallback Ready' : 'Upload Fallback (Optional)'}
+            <input
+              type="file"
+              accept="image/jpeg,image/png,image/webp,image/gif"
+              className="hidden"
+              disabled={uploadingFallback}
+              onChange={async (e) => {
+                const file = e.target.files?.[0];
+                e.target.value = '';
+                if (!file) return;
+                setUploadingFallback(true);
+                try {
+                  const url = await api.uploadFoodImage(file);
+                  setFallbackUrl(url);
+                  onFeedback('ok', 'Fallback photo uploaded!');
+                } catch (err) {
+                  onFeedback('err', err instanceof Error ? err.message : 'Upload failed.');
+                } finally {
+                  setUploadingFallback(false);
+                }
+              }}
+            />
+          </label>
+
+          <input
+            type="number"
+            value={priority}
+            onChange={(e) => setPriority(e.target.value)}
+            placeholder="Priority (10)"
+            className="min-h-[44px] rounded-xl border border-[#EAE1CE] bg-[#FFF9EF] px-3 font-mono text-xs tabular-nums"
+          />
+        </div>
+
+        <div className="grid gap-3 sm:grid-cols-2">
           <div className="relative">
             <Link2 className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#586B5D]" />
             <input
@@ -134,8 +199,8 @@ export function CombinationImageManager({
                 setImageUrl(e.target.value);
                 setPreviewFailed(false);
               }}
-              placeholder="Main image URL (https://...)"
-              className={`min-h-[44px] w-full rounded-xl border bg-[#FFF9EF] pl-9 pr-8 text-xs ${
+              placeholder="Or paste main image URL (https://...)"
+              className={`min-h-[42px] w-full rounded-xl border bg-[#FFF9EF] pl-9 pr-8 text-xs ${
                 !imageUrl || mainUrlValid ? 'border-[#EAE1CE]' : 'border-red-400 bg-red-50'
               }`}
             />
@@ -161,8 +226,8 @@ export function CombinationImageManager({
               inputMode="url"
               value={fallbackUrl}
               onChange={(e) => setFallbackUrl(e.target.value)}
-              placeholder="Fallback image URL (optional)"
-              className={`min-h-[44px] w-full rounded-xl border bg-[#FFF9EF] pl-9 pr-8 text-xs ${
+              placeholder="Or paste fallback image URL (optional)"
+              className={`min-h-[42px] w-full rounded-xl border bg-[#FFF9EF] pl-9 pr-8 text-xs ${
                 fallbackUrlValid ? 'border-[#EAE1CE]' : 'border-red-400 bg-red-50'
               }`}
             />
@@ -177,14 +242,6 @@ export function CombinationImageManager({
               </button>
             )}
           </div>
-
-          <input
-            type="number"
-            value={priority}
-            onChange={(e) => setPriority(e.target.value)}
-            placeholder="Priority (10)"
-            className="min-h-[44px] rounded-xl border border-[#EAE1CE] bg-[#FFF9EF] px-3 font-mono text-xs tabular-nums"
-          />
         </div>
 
         {(imageUrl.trim() || !fallbackUrlValid) && (
@@ -192,6 +249,7 @@ export function CombinationImageManager({
             <div className="flex h-16 w-16 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-[#FFF3CC]/70">
               {mainUrlValid && !previewFailed ? (
                 <img
+                  key={imageUrl.trim()}
                   src={imageUrl.trim()}
                   alt="Combo preview"
                   referrerPolicy="no-referrer"
@@ -204,9 +262,9 @@ export function CombinationImageManager({
             </div>
             <p className={`text-xs ${!mainUrlValid || !fallbackUrlValid || previewFailed ? 'text-red-700' : 'text-[#586B5D]'}`}>
               {!mainUrlValid
-                ? 'Main image URL must be a valid https:// or http:// link.'
+                ? 'Main image URL must be valid or uploaded.'
                 : !fallbackUrlValid
-                  ? 'Fallback URL must be a valid https:// or http:// link.'
+                  ? 'Fallback URL must be valid or uploaded.'
                   : previewFailed
                     ? 'Main image failed to load — check that the link is a direct image file.'
                     : 'Combination image preview ready!'}
@@ -216,7 +274,7 @@ export function CombinationImageManager({
 
         <button
           type="submit"
-          disabled={!mainUrlValid || !fallbackUrlValid}
+          disabled={!mainUrlValid || !fallbackUrlValid || uploadingMain || uploadingFallback}
           className="inline-flex min-h-[42px] items-center gap-1.5 rounded-xl bg-[#246A42] px-4 text-xs font-semibold text-white hover:bg-[#1B5333] disabled:opacity-50"
         >
           <Plus className="h-4 w-4" />
@@ -254,6 +312,13 @@ function EditableComboCard({
   const [urlDraft, setUrlDraft] = useState(combo.image_url);
   const [fallbackDraft, setFallbackDraft] = useState(combo.fallback_image_url || '');
   const [imgFailed, setImgFailed] = useState(false);
+  const [uploading, setUploading] = useState(false);
+
+  useEffect(() => {
+    setUrlDraft(combo.image_url);
+    setFallbackDraft(combo.fallback_image_url || '');
+    setImgFailed(false);
+  }, [combo.image_url, combo.fallback_image_url]);
 
   const mainValid = Boolean(urlDraft.trim()) && isValidImageUrl(urlDraft);
   const fallbackValid = isValidImageUrl(fallbackDraft);
@@ -263,6 +328,7 @@ function EditableComboCard({
       <div className="flex aspect-[4/3] w-full items-center justify-center overflow-hidden bg-[#FFF3CC]/45">
         {mainValid && !imgFailed ? (
           <img
+            key={urlDraft.trim()}
             src={urlDraft.trim()}
             alt={combo.name}
             referrerPolicy="no-referrer"
@@ -303,6 +369,35 @@ function EditableComboCard({
         </p>
 
         <div className="space-y-1.5 border-t border-[#EAE1CE]/70 pt-2">
+          <label className="flex min-h-[36px] w-full cursor-pointer items-center justify-center gap-1.5 rounded-lg border border-dashed border-[#246A42] bg-[#EAF4EC]/70 text-[11px] font-semibold text-[#246A42] hover:bg-[#EAF4EC]">
+            {uploading ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <ImagePlus className="h-3.5 w-3.5" />}
+            {uploading ? 'Uploading & Saving…' : 'Upload New Photo'}
+            <input
+              type="file"
+              accept="image/jpeg,image/png,image/webp,image/gif"
+              className="hidden"
+              disabled={uploading}
+              onChange={async (e) => {
+                const file = e.target.files?.[0];
+                e.target.value = '';
+                if (!file) return;
+                setUploading(true);
+                try {
+                  const uploadedUrl = await api.uploadFoodImage(file);
+                  await api.updateCombination(combo.combo_id, { image_url: uploadedUrl });
+                  setUrlDraft(uploadedUrl);
+                  setImgFailed(false);
+                  await onChanged();
+                  onFeedback('ok', `Updated photo for ${combo.name} live!`);
+                } catch (err) {
+                  onFeedback('err', err instanceof Error ? err.message : 'Upload failed.');
+                } finally {
+                  setUploading(false);
+                }
+              }}
+            />
+          </label>
+
           <input
             type="text"
             inputMode="url"
@@ -330,7 +425,7 @@ function EditableComboCard({
           />
           <button
             type="button"
-            disabled={!mainValid || !fallbackValid}
+            disabled={!mainValid || !fallbackValid || uploading}
             onClick={async () => {
               try {
                 await api.updateCombination(combo.combo_id, {
@@ -338,7 +433,7 @@ function EditableComboCard({
                   fallback_image_url: fallbackDraft.trim(),
                 });
                 await onChanged();
-                onFeedback('ok', `Updated image URLs for ${combo.name}.`);
+                onFeedback('ok', `Updated image URLs for ${combo.name} live!`);
               } catch (err) {
                 onFeedback('err', err instanceof Error ? err.message : 'Update failed.');
               }

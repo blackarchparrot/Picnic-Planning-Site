@@ -12,6 +12,7 @@ import type {
   VoteDirection,
 } from '../shared/types';
 import { getFreshIdToken } from './firebase';
+import { prepareImageForUpload } from './imageUpload';
 
 async function requestJson<T>(url: string, options: RequestInit = {}, includeBearer = true): Promise<T> {
   const headers: Record<string, string> = {
@@ -82,7 +83,7 @@ export const api = {
       body: JSON.stringify({ vote }),
     }),
 
-  // /sunny Admin API (external image URLs only — no Storage uploads)
+  // /sunny Admin API (direct server uploads + external image URLs — no Firebase Storage)
   getAdminStatus: () =>
     requestJson<{ admin_authenticated: boolean; admin_configured: boolean }>('/api/admin/status', {}, false),
 
@@ -103,6 +104,15 @@ export const api = {
 
   getAdminOverview: () =>
     requestJson<AdminOverviewPayload>('/api/admin/overview', {}, false),
+
+  uploadFoodImage: async (file: File): Promise<string> => {
+    const content_base64 = await prepareImageForUpload(file);
+    const res = await requestJson<{ url: string }>('/api/admin/upload', {
+      method: 'POST',
+      body: JSON.stringify({ content_base64 }),
+    }, false);
+    return res.url;
+  },
 
   createFoodItem: (payload: {
     name: string;

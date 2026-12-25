@@ -86,10 +86,13 @@ export function subscribeRealtimePath<T>(
   return () => off(dbRef);
 }
 
+const SAFE_UPLOAD_PATH_RE = /^\/api\/uploads\/[a-f0-9-]+\.(jpg|jpeg|png|webp|gif)$/;
+
 export function isValidImageUrl(url: string): boolean {
   const trimmed = url.trim();
   if (!trimmed) return true; // empty URL is allowed (falls back cleanly to emoji/placeholder)
   if (trimmed.startsWith('/src/assets/')) return true;
+  if (SAFE_UPLOAD_PATH_RE.test(trimmed)) return true;
   try {
     const parsed = new URL(trimmed);
     return parsed.protocol === 'https:' || parsed.protocol === 'http:';

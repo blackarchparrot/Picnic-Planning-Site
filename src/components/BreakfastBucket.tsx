@@ -241,6 +241,7 @@ export function BreakfastBucket({
                 <div className="flex h-14 w-14 items-center justify-center overflow-hidden rounded-2xl bg-[#FFF3CC]/70 text-3xl">
                   {item.image_url && !failedImages.has(item.image_url) ? (
                     <img
+                      key={item.image_url}
                       src={item.image_url}
                       alt={item.name}
                       loading="lazy"

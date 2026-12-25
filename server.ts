@@ -37,7 +37,9 @@ const IS_PROD = process.env.NODE_ENV === 'production';
 const FIREBASE_PROJECT_ID = 'ramna-477f6';
 
 const DATA_DIR = path.resolve(process.cwd(), 'data');
+const UPLOADS_DIR = path.join(DATA_DIR, 'uploads');
 const DB_FILE = path.join(DATA_DIR, 'picnic-v2-db.json');
+const SAFE_UPLOAD_PATH_RE = /^\/api\/uploads\/[a-f0-9-]+\.(jpg|jpeg|png|webp|gif)$/;
 
 const ADMIN_COOKIE = 'ramna_sunny_admin';
 const SESSION_TTL_MS = 14 * 24 * 60 * 60 * 1000;
@@ -314,12 +316,27 @@ function checkRateLimit(key: string, max = 30, windowMs = 60_000): boolean {
 function isSafeUrl(url: string): boolean {
   if (!url) return true;
   if (url.startsWith('/src/assets/')) return true;
+  if (SAFE_UPLOAD_PATH_RE.test(url)) return true;
   try {
     const parsed = new URL(url);
     return parsed.protocol === 'https:' || parsed.protocol === 'http:';
   } catch {
     return false;
   }
+}
+
+function detectImageExtension(buffer: Buffer): string | null {
+  if (buffer.length < 12) return null;
+  if (buffer[0] === 0xff && buffer[1] === 0xd8 && buffer[2] === 0xff) return 'jpg';
+  if (buffer[0] === 0x89 && buffer[1] === 0x50 && buffer[2] === 0x4e && buffer[3] === 0x47) return 'png';
+  if (buffer[0] === 0x47 && buffer[1] === 0x49 && buffer[2] === 0x46 && buffer[3] === 0x38) return 'gif';
+  if (
+    buffer.subarray(0, 4).toString('ascii') === 'RIFF' &&
+    buffer.subarray(8, 12).toString('ascii') === 'WEBP'
+  ) {
+    return 'webp';
+  }
+  return null;
 }
 
 function slugId(prefix: string, name: string): string {
@@ -571,7 +588,15 @@ setInterval(() => {
 const app = express();
 app.set('trust proxy', 1);
 app.disable('x-powered-by');
-app.use(express.json({ limit: '256kb' }));
+const standardJson = express.json({ limit: '256kb' });
+const uploadJson = express.json({ limit: '6mb' });
+app.use((req: Request, res: Response, next: NextFunction) => {
+  if (req.path === '/api/admin/upload' && req.method === 'POST') {
+    next();
+    return;
+  }
+  standardJson(req, res, next);
+});
 
 app.use((_req: Request, res: Response, next: NextFunction) => {
   res.setHeader('X-Content-Type-Options', 'nosniff');
@@ -606,6 +631,23 @@ function verifyOriginForMutation(req: Request, res: Response, next: NextFunction
 }
 
 app.use('/api', verifyOriginForMutation);
+
+// Serve uploaded food images directly from server disk (no Firebase Storage)
+app.get('/api/uploads/:filename', (req: Request, res: Response) => {
+  const safeName = path.basename(req.params.filename);
+  if (!/^[a-f0-9-]+\.(jpg|jpeg|png|webp|gif)$/.test(safeName)) {
+    res.status(404).end();
+    return;
+  }
+  const resolved = path.resolve(UPLOADS_DIR, safeName);
+  if (!resolved.startsWith(UPLOADS_DIR + path.sep) || !fs.existsSync(resolved)) {
+    res.status(404).end();
+    return;
+  }
+  res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.sendFile(resolved);
+});
 
 app.get('/api/health', (_req: Request, res: Response) => {
   res.json({ ok: true, version: db.version, admin_configured: isAdminConfigured() });
@@ -940,6 +982,35 @@ app.get('/api/admin/overview', requireAdmin, (_req: Request, res: Response) => {
     response_count: live.response_count,
   };
   res.json(payload);
+});
+
+// Direct photo upload for /sunny (stored locally on server — no Firebase Storage)
+app.post('/api/admin/upload', requireAdmin, uploadJson, (req: Request, res: Response) => {
+  const rawBase64 = typeof req.body?.content_base64 === 'string' ? req.body.content_base64 : '';
+  const cleaned = rawBase64.replace(/^data:image\/[a-zA-Z0-9+.-]+;base64,/, '');
+  if (!cleaned || cleaned.length > 5_600_000) {
+    res.status(400).json({ error: 'Please upload a valid image under 4 MB.' });
+    return;
+  }
+  const buffer = Buffer.from(cleaned, 'base64');
+  if (buffer.length === 0 || buffer.length > 4 * 1024 * 1024) {
+    res.status(400).json({ error: 'Image must be smaller than 4 MB.' });
+    return;
+  }
+  const ext = detectImageExtension(buffer);
+  if (!ext) {
+    res.status(400).json({ error: 'Only JPEG, PNG, WebP, and GIF images are supported.' });
+    return;
+  }
+  const filename = `${crypto.randomUUID()}.${ext}`;
+  const targetPath = path.resolve(UPLOADS_DIR, filename);
+  if (!targetPath.startsWith(UPLOADS_DIR + path.sep)) {
+    res.status(400).json({ error: 'Invalid destination path.' });
+    return;
+  }
+  fs.mkdirSync(UPLOADS_DIR, { recursive: true });
+  fs.writeFileSync(targetPath, buffer);
+  res.json({ url: `/api/uploads/${filename}` });
 });
 
 // Food items CRUD + reorder

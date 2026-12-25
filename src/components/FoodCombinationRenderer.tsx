@@ -82,6 +82,7 @@ export function FoodCombinationRenderer({
                 className="relative h-[86%] w-[86%] overflow-hidden rounded-full border-2 border-white shadow-inner"
               >
                 <img
+                  key={displayImageUrl}
                   src={displayImageUrl}
                   alt={matchedCombo?.name || 'Your custom picnic plate'}
                   referrerPolicy="no-referrer"
@@ -107,6 +108,7 @@ export function FoodCombinationRenderer({
                   >
                     {baseItems[0].image_url && !failedUrls.has(baseItems[0].image_url) ? (
                       <img
+                        key={baseItems[0].image_url}
                         src={baseItems[0].image_url}
                         alt={baseItems[0].name}
                         referrerPolicy="no-referrer"

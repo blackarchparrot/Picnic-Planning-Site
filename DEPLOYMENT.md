@@ -5,8 +5,8 @@
 1. **Firebase Spark Plan Compatibility (`ramna-477f6`)**:
    - Uses **Firebase Anonymous Authentication** (no names, emails, or phone numbers collected; one response per anonymous device UID).
    - Uses **Firebase Realtime Database** (`firebase/database`) with hardened rules in `database.rules.json`.
-   - **Zero Firebase Storage dependencies or file uploads.** All breakfast items, lunch ingredients, predefined platters, and lunch combination photos are stored as validated external image URLs (`https://...` / `http://...`, plus bundled default artwork under `/src/assets/images/`).
-   - Admins can add, edit, replace, and clear any image URL live from `/sunny` without redeploying. Broken or missing image URLs gracefully fall back to clean emoji or icon placeholders.
+   - **Zero Firebase Storage dependencies.** Admins can either **upload photos directly from their phone/computer** in `/sunny` (resized in the browser, validated by magic bytes, and served safely by our Express server at `/api/uploads/<uuid>.<ext>`) or paste external image URLs (`https://...` / `http://...`).
+   - Any photo update saves immediately live and syncs to the main site without redeploying. Broken or missing images gracefully fall back to clean emoji or icon placeholders.
 
 2. **Real-Time Backend (`server.ts`)**:
    - Serves the React app (including the `/sunny` admin route) and `/api/*` endpoints on port `3000`.

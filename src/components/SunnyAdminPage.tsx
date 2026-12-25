@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react';
-import { ArrowLeft, Download, KeyRound, Link2, Lock, Plus, Trash2, X } from 'lucide-react';
+import { ArrowLeft, Download, ImagePlus, KeyRound, Link2, Loader2, Lock, Plus, Trash2, X } from 'lucide-react';
 import type { AdminOverviewPayload, PollSettings, PredefinedPlatter } from '../shared/types';
 import { formatBDT } from '../shared/types';
 import { api } from '../lib/api';
@@ -9,11 +9,12 @@ import { CombinationImageManager } from './CombinationImageManager';
 
 interface SunnyAdminPageProps {
   onBackHome: () => void;
+  onMenuChanged?: () => void;
 }
 
 type AdminTab = 'foods' | 'combos' | 'platters' | 'submissions' | 'suggestions' | 'settings';
 
-export function SunnyAdminPage({ onBackHome }: SunnyAdminPageProps) {
+export function SunnyAdminPage({ onBackHome, onMenuChanged }: SunnyAdminPageProps) {
   const [authenticated, setAuthenticated] = useState(false);
   const [configured, setConfigured] = useState(true);
   const [loadingStatus, setLoadingStatus] = useState(true);
@@ -33,6 +34,7 @@ export function SunnyAdminPage({ onBackHome }: SunnyAdminPageProps) {
   const [platterIngs, setPlatterIngs] = useState<string[]>([]);
   const [platterImg, setPlatterImg] = useState('');
   const [platterPreviewFailed, setPlatterPreviewFailed] = useState(false);
+  const [uploadingPlatter, setUploadingPlatter] = useState(false);
 
   const platterUrlValid = isValidImageUrl(platterImg);
 
@@ -46,6 +48,7 @@ export function SunnyAdminPage({ onBackHome }: SunnyAdminPageProps) {
       const data = await api.getAdminOverview();
       setOverview(data);
       setSettingsDraft(data.settings);
+      onMenuChanged?.();
     } catch (err) {
       showFeedback('err', err instanceof Error ? err.message : 'Unable to load admin overview.');
     }
@@ -270,7 +273,7 @@ export function SunnyAdminPage({ onBackHome }: SunnyAdminPageProps) {
               <div>
                 <h3 className="font-display text-xl font-semibold text-[#1F3024]">Add Ready-Made Platter</h3>
                 <p className="text-xs text-[#586B5D]">
-                  Use a direct external image URL (<span className="font-mono">https://...</span>) for each platter photo.
+                  Upload a photo directly from your device or paste an external <span className="font-mono">https://</span> URL.
                 </p>
               </div>
               <div className="grid gap-3 sm:grid-cols-3">
@@ -289,7 +292,33 @@ export function SunnyAdminPage({ onBackHome }: SunnyAdminPageProps) {
                   onChange={(e) => setPlatterPrice(e.target.value)}
                   className="min-h-[42px] rounded-xl border border-[#EAE1CE] bg-[#FFF9EF] px-3 font-mono text-sm tabular-nums"
                 />
-                <div className="relative">
+                <label className="flex min-h-[42px] cursor-pointer items-center justify-center gap-2 rounded-xl border border-dashed border-[#246A42] bg-[#EAF4EC]/70 px-3 text-xs font-semibold text-[#246A42] hover:bg-[#EAF4EC]">
+                  {uploadingPlatter ? <Loader2 className="h-4 w-4 animate-spin" /> : <ImagePlus className="h-4 w-4" />}
+                  {uploadingPlatter ? 'Uploading…' : platterImg ? 'Replace Photo' : 'Upload Platter Photo'}
+                  <input
+                    type="file"
+                    accept="image/jpeg,image/png,image/webp,image/gif"
+                    className="hidden"
+                    disabled={uploadingPlatter}
+                    onChange={async (e) => {
+                      const file = e.target.files?.[0];
+                      e.target.value = '';
+                      if (!file) return;
+                      setUploadingPlatter(true);
+                      try {
+                        const url = await api.uploadFoodImage(file);
+                        setPlatterImg(url);
+                        setPlatterPreviewFailed(false);
+                        showFeedback('ok', 'Platter photo uploaded!');
+                      } catch (err) {
+                        showFeedback('err', err instanceof Error ? err.message : 'Upload failed.');
+                      } finally {
+                        setUploadingPlatter(false);
+                      }
+                    }}
+                  />
+                </label>
+                <div className="relative sm:col-span-3">
                   <Link2 className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#586B5D]" />
                   <input
                     type="text"
@@ -299,7 +328,7 @@ export function SunnyAdminPage({ onBackHome }: SunnyAdminPageProps) {
                       setPlatterImg(e.target.value);
                       setPlatterPreviewFailed(false);
                     }}
-                    placeholder="Platter image URL (https://...)"
+                    placeholder="Or paste platter image URL (https://...)"
                     className={`min-h-[42px] w-full rounded-xl border bg-[#FFF9EF] pl-9 pr-8 text-xs ${
                       platterUrlValid ? 'border-[#EAE1CE]' : 'border-red-400 bg-red-50'
                     }`}
@@ -620,6 +649,12 @@ function EditablePlatterCard({
 }) {
   const [urlDraft, setUrlDraft] = useState(platter.image_url);
   const [imgFailed, setImgFailed] = useState(false);
+  const [uploading, setUploading] = useState(false);
+
+  useEffect(() => {
+    setUrlDraft(platter.image_url);
+    setImgFailed(false);
+  }, [platter.image_url]);
 
   const urlValid = isValidImageUrl(urlDraft);
 
@@ -628,6 +663,7 @@ function EditablePlatterCard({
       <div className="flex aspect-[4/3] w-full items-center justify-center overflow-hidden bg-[#FFF3CC]/45">
         {urlValid && urlDraft.trim() && !imgFailed ? (
           <img
+            key={urlDraft.trim()}
             src={urlDraft.trim()}
             alt={platter.name}
             referrerPolicy="no-referrer"
@@ -665,6 +701,35 @@ function EditablePlatterCard({
         </p>
 
         <div className="space-y-1.5 border-t border-[#EAE1CE]/70 pt-2">
+          <label className="flex min-h-[36px] w-full cursor-pointer items-center justify-center gap-1.5 rounded-lg border border-dashed border-[#246A42] bg-[#EAF4EC]/70 text-[11px] font-semibold text-[#246A42] hover:bg-[#EAF4EC]">
+            {uploading ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <ImagePlus className="h-3.5 w-3.5" />}
+            {uploading ? 'Uploading & Saving…' : 'Upload New Photo'}
+            <input
+              type="file"
+              accept="image/jpeg,image/png,image/webp,image/gif"
+              className="hidden"
+              disabled={uploading}
+              onChange={async (e) => {
+                const file = e.target.files?.[0];
+                e.target.value = '';
+                if (!file) return;
+                setUploading(true);
+                try {
+                  const uploadedUrl = await api.uploadFoodImage(file);
+                  await api.updatePlatter(platter.platter_id, { image_url: uploadedUrl });
+                  setUrlDraft(uploadedUrl);
+                  setImgFailed(false);
+                  await onChanged();
+                  onFeedback('ok', `Updated photo for ${platter.name} live!`);
+                } catch (err) {
+                  onFeedback('err', err instanceof Error ? err.message : 'Upload failed.');
+                } finally {
+                  setUploading(false);
+                }
+              }}
+            />
+          </label>
+
           <input
             type="text"
             inputMode="url"
@@ -681,12 +746,12 @@ function EditablePlatterCard({
           />
           <button
             type="button"
-            disabled={!urlValid}
+            disabled={!urlValid || uploading}
             onClick={async () => {
               try {
                 await api.updatePlatter(platter.platter_id, { image_url: urlDraft.trim() });
                 await onChanged();
-                onFeedback('ok', `Updated photo URL for ${platter.name}.`);
+                onFeedback('ok', `Updated photo URL for ${platter.name} live!`);
               } catch (err) {
                 onFeedback('err', err instanceof Error ? err.message : 'Update failed.');
               }

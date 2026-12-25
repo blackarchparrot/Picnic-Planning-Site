@@ -125,6 +125,7 @@ export function LiveVotingDashboard({ state }: LiveVotingDashboardProps) {
                   <div className="flex h-14 w-14 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-[#FFF3CC]/50 text-2xl">
                     {p.image_url && !failedImages.has(p.image_url) ? (
                       <img
+                        key={p.image_url}
                         src={p.image_url}
                         alt={p.name}
                         loading="lazy"
@@ -174,6 +175,7 @@ export function LiveVotingDashboard({ state }: LiveVotingDashboardProps) {
               <div className="h-11 w-11 shrink-0 overflow-hidden rounded-xl bg-[#FFF3CC]/50">
                 {stat.image_url && !failedImages.has(stat.image_url) ? (
                   <img
+                    key={stat.image_url}
                     src={stat.image_url}
                     alt={stat.name}
                     loading="lazy"

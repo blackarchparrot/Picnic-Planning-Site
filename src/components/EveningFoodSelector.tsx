@@ -48,6 +48,7 @@ export function EveningFoodSelector({ items, selectedQty, votingOpen, onChangeQt
               <div className="h-20 w-20 shrink-0 overflow-hidden rounded-xl bg-[#FFF3CC]/50">
                 {item.image_url && !failedImages.has(item.image_url) ? (
                   <img
+                    key={item.image_url}
                     src={item.image_url}
                     alt={item.name}
                     loading="lazy"

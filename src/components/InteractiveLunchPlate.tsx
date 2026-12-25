@@ -163,6 +163,7 @@ export function InteractiveLunchPlate({
                   <div className="relative aspect-[16/10] w-full overflow-hidden bg-[#FFF3CC]/45">
                     {item.image_url && !failedImages.has(item.image_url) ? (
                       <img
+                        key={item.image_url}
                         src={item.image_url}
                         alt={item.name}
                         loading="lazy"
