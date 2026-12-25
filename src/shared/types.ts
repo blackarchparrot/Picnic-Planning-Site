@@ -50,8 +50,8 @@ export const INITIAL_PARTICIPANTS: ParticipantProfile[] = [
   { id: 'meherab', name: 'Meherab', color: '#4361B8', emoji: '🔥' },
   { id: 'nahiyan', name: 'Nahiyan', color: '#2B79A8', emoji: '😎' },
   { id: 'sumaiya', name: 'Sumaiya', color: '#E97834', emoji: '🦋' },
-  { id: 'alvina', name: 'Alvina', color: '#1E8A7A', emoji: '🌷' },
   { id: 'noor', name: 'Noor', color: '#7A54B8', emoji: '✨' },
+  { id: 'alvina', name: 'Alvina', color: '#1E8A7A', emoji: '🌷' },
   { id: 'ohona', name: 'Ohona', color: '#D95D48', emoji: '🍓' },
   { id: 'sunny', name: 'Sunny', color: '#246A42', emoji: '☀️' },
 ];
