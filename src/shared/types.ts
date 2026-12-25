@@ -47,7 +47,7 @@ export interface ParticipantProfile {
 
 export const INITIAL_PARTICIPANTS: ParticipantProfile[] = [
   { id: 'adiba', name: 'Adiba', color: '#C84B78', emoji: '🌸' },
-  { id: 'nahian', name: 'Nahian', color: '#2B79A8', emoji: '😎' },
+  { id: 'nahiyan', name: 'Nahiyan', color: '#2B79A8', emoji: '😎' },
   { id: 'noor', name: 'Noor', color: '#7A54B8', emoji: '✨' },
   { id: 'sumaiya', name: 'Sumaiya', color: '#E97834', emoji: '🦋' },
   { id: 'alvina', name: 'Alvina', color: '#1E8A7A', emoji: '🌷' },
