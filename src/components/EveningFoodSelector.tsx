@@ -94,10 +94,16 @@ export function EveningFoodSelector({
                   <p className="text-[11px] text-[#586B5D] line-clamp-1">{item.description}</p>
                   <div className="mt-1.5 space-y-1">
                     <div className="flex items-center justify-between font-mono text-[11px] tabular-nums">
-                      <span className={`inline-flex items-center gap-1 ${votes > 0 ? 'font-bold text-[#246A42]' : 'text-[#738277]'}`}>
+                      <motion.span
+                        key={votes}
+                        initial={{ scale: 1.2 }}
+                        animate={{ scale: 1 }}
+                        transition={{ type: 'spring', stiffness: 450, damping: 20 }}
+                        className={`inline-flex items-center gap-1 ${votes > 0 ? 'font-bold text-[#246A42]' : 'text-[#738277]'}`}
+                      >
                         <Users className="h-3 w-3" />
                         {votes}/{totalParticipants} {votes === 1 ? 'vote' : 'votes'}
-                      </span>
+                      </motion.span>
                       {votes > 0 && <span className="text-[#586B5D]">{Math.round(pct)}%</span>}
                     </div>
                     <div className="h-1.5 w-full overflow-hidden rounded-full bg-[#EAF4EC]">

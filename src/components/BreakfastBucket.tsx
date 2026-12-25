@@ -281,9 +281,15 @@ export function BreakfastBucket({
                 <div className="mt-2 w-full space-y-1">
                   <div className="flex items-center justify-center gap-1 font-mono text-[11px] tabular-nums">
                     <Users className={`h-3 w-3 ${votes > 0 ? 'text-[#246A42]' : 'text-[#9BA69E]'}`} />
-                    <span className={votes > 0 ? 'font-bold text-[#246A42]' : 'text-[#738277]'}>
+                    <motion.span
+                      key={votes}
+                      initial={{ scale: 1.25 }}
+                      animate={{ scale: 1 }}
+                      transition={{ type: 'spring', stiffness: 450, damping: 20 }}
+                      className={votes > 0 ? 'font-bold text-[#246A42]' : 'text-[#738277]'}
+                    >
                       {votes}/{totalParticipants} {votes === 1 ? 'vote' : 'votes'}
-                    </span>
+                    </motion.span>
                   </div>
                   <div className="h-1.5 w-full overflow-hidden rounded-full bg-[#EAF4EC]">
                     <motion.div

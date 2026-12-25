@@ -1,6 +1,6 @@
 {
-  "schema_version": 2,
-  "version": 1,
+  "schema_version": 3,
+  "version": 9,
   "admin_password_hash": null,
   "settings": {
     "voting_open": true,
@@ -8,16 +8,66 @@
     "allow_multiple_lunch_bases": false,
     "water_budget": 300,
     "water_litres": 27,
-    "group_size": 9,
+    "group_size": 8,
     "recommended_collection_per_person": 400,
-    "updated_at": "2026-12-25T16:45:46.380Z"
+    "updated_at": "2026-12-25T20:13:18.043Z"
   },
+  "participants": [
+    {
+      "id": "adiba",
+      "name": "Adiba",
+      "color": "#C84B78",
+      "emoji": "🌸"
+    },
+    {
+      "id": "nahian",
+      "name": "Nahian",
+      "color": "#2B79A8",
+      "emoji": "😎"
+    },
+    {
+      "id": "noor",
+      "name": "Noor",
+      "color": "#7A54B8",
+      "emoji": "✨"
+    },
+    {
+      "id": "sumaiya",
+      "name": "Sumaiya",
+      "color": "#E97834",
+      "emoji": "🦋"
+    },
+    {
+      "id": "alvina",
+      "name": "Alvina",
+      "color": "#1E8A7A",
+      "emoji": "🌷"
+    },
+    {
+      "id": "meherab",
+      "name": "Meherab",
+      "color": "#4361B8",
+      "emoji": "🔥"
+    },
+    {
+      "id": "ohona",
+      "name": "Ohona",
+      "color": "#D95D48",
+      "emoji": "🍓"
+    },
+    {
+      "id": "sunny",
+      "name": "Sunny",
+      "color": "#246A42",
+      "emoji": "☀️"
+    }
+  ],
   "food_items": [
     {
       "item_id": "bread-loaf",
       "name": "Bread Loaf",
       "category": "breakfast",
-      "price": 50,
+      "price": 25,
       "description": "Soft sliced milk bread loaf",
       "image_url": "/src/assets/images/food_breakfast_spread_1798215700877.jpg",
       "max_qty": 2,
@@ -38,7 +88,7 @@
       "is_shared": false,
       "active": true,
       "sort_order": 2,
-      "planned_qty": 9,
+      "planned_qty": 8,
       "emoji": "🥚"
     },
     {
@@ -52,12 +102,12 @@
       "is_shared": false,
       "active": true,
       "sort_order": 3,
-      "planned_qty": 9,
+      "planned_qty": 8,
       "emoji": "🍌"
     },
     {
       "item_id": "jam",
-      "name": "Jam Jar",
+      "name": "Jam Jar(for all)",
       "category": "breakfast",
       "price": 250,
       "description": "Shared fruit jam jar for bread",
@@ -80,7 +130,7 @@
       "is_shared": false,
       "active": true,
       "sort_order": 5,
-      "planned_qty": 9,
+      "planned_qty": 8,
       "emoji": "🧃"
     },
     {
@@ -136,19 +186,6 @@
       "emoji": "🥘"
     },
     {
-      "item_id": "base-kacchi",
-      "name": "Kacchi Biriyani",
-      "category": "lunch_base",
-      "price": 220,
-      "description": "Classic Dhaka saffron kacchi",
-      "image_url": "/src/assets/images/dish_kacchi_biriyani_1798216842934.jpg",
-      "max_qty": 1,
-      "is_shared": false,
-      "active": true,
-      "sort_order": 14,
-      "emoji": "🍲"
-    },
-    {
       "item_id": "base-chinese-rice",
       "name": "Chinese Fried Rice",
       "category": "lunch_base",
@@ -158,8 +195,34 @@
       "max_qty": 1,
       "is_shared": false,
       "active": true,
-      "sort_order": 15,
+      "sort_order": 14,
       "emoji": "🥢"
+    },
+    {
+      "item_id": "base-kacchi",
+      "name": "Kacchi Biriyani",
+      "category": "lunch_base",
+      "price": 330,
+      "description": "Classic Dhaka saffron kacchi",
+      "image_url": "/src/assets/images/dish_kacchi_biriyani_1798216842934.jpg",
+      "max_qty": 1,
+      "is_shared": false,
+      "active": true,
+      "sort_order": 15,
+      "emoji": "🍲"
+    },
+    {
+      "item_id": "base-morog-polao",
+      "name": "Morog Polao",
+      "category": "lunch_base",
+      "price": 160,
+      "description": "Classic Dhaka-style morog polao",
+      "image_url": "/src/assets/images/food_morog_polau_1798215697551.jpg",
+      "max_qty": 1,
+      "is_shared": false,
+      "active": true,
+      "sort_order": 16,
+      "emoji": "🍗"
     },
     {
       "item_id": "prot-chicken",
@@ -191,7 +254,7 @@
       "item_id": "prot-egg",
       "name": "Egg",
       "category": "lunch_protein",
-      "price": 25,
+      "price": 20,
       "description": "Boiled or fried picnic egg",
       "image_url": "/src/assets/images/dish_plain_rice_beef_1798216845213.jpg",
       "max_qty": 2,
@@ -238,19 +301,6 @@
       "active": true,
       "sort_order": 25,
       "emoji": "🥘"
-    },
-    {
-      "item_id": "prot-grilled-chicken",
-      "name": "Grilled Chicken",
-      "category": "lunch_protein",
-      "price": 110,
-      "description": "Smoky spiced grilled quarter",
-      "image_url": "/src/assets/images/dish_chicken_roast_pulao_1798216846903.jpg",
-      "max_qty": 2,
-      "is_shared": false,
-      "active": true,
-      "sort_order": 26,
-      "emoji": "🔥"
     },
     {
       "item_id": "ext-salad",
@@ -344,19 +394,6 @@
       "emoji": "🥤"
     },
     {
-      "item_id": "drk-water",
-      "name": "Water Bottle",
-      "category": "drinks",
-      "price": 20,
-      "description": "Extra chilled personal water bottle",
-      "image_url": "/src/assets/images/food_juice_drinks_1798215700087.jpg",
-      "max_qty": 2,
-      "is_shared": false,
-      "active": true,
-      "sort_order": 41,
-      "emoji": "💧"
-    },
-    {
       "item_id": "drk-juice",
       "name": "Mango Juice",
       "category": "drinks",
@@ -366,21 +403,21 @@
       "max_qty": 2,
       "is_shared": false,
       "active": true,
-      "sort_order": 42,
+      "sort_order": 41,
       "emoji": "🥭"
     },
     {
       "item_id": "snacks",
-      "name": "Snacks",
+      "name": "Snacks/Jhalmuri",
       "category": "evening",
-      "price": 50,
-      "description": "Crispy singara, samosa & chutney box",
+      "price": 20,
+      "description": "Spicy crispy jhalmuri & evening bites",
       "image_url": "/src/assets/images/food_evening_snacks_1798215700737.jpg",
       "max_qty": 2,
       "is_shared": false,
       "active": true,
       "sort_order": 50,
-      "planned_qty": 9,
+      "planned_qty": 8,
       "emoji": "🥟"
     },
     {
@@ -394,11 +431,50 @@
       "is_shared": false,
       "active": true,
       "sort_order": 51,
-      "planned_qty": 9,
+      "planned_qty": 8,
       "emoji": "☕"
+    },
+    {
+      "item_id": "evn-chotpoti",
+      "name": "Chotpoti",
+      "category": "evening",
+      "price": 50,
+      "description": "Tangy street-style chotpoti bowl",
+      "image_url": "/src/assets/images/food_evening_snacks_1798215700737.jpg",
+      "max_qty": 2,
+      "is_shared": false,
+      "active": true,
+      "sort_order": 52,
+      "planned_qty": 8,
+      "emoji": "🥣"
+    },
+    {
+      "item_id": "evn-fuchka",
+      "name": "Fuchka/Velpuri",
+      "category": "evening",
+      "price": 50,
+      "description": "Crispy fuchka & velpuri with tok",
+      "image_url": "/src/assets/images/food_evening_snacks_1798215700737.jpg",
+      "max_qty": 2,
+      "is_shared": false,
+      "active": true,
+      "sort_order": 53,
+      "planned_qty": 8,
+      "emoji": "🥙"
     }
   ],
   "combination_images": [
+    {
+      "combo_id": "combo-morog-polao",
+      "name": "Morog Polao",
+      "category": "lunch",
+      "ingredient_ids": [
+        "base-morog-polao"
+      ],
+      "image_url": "/src/assets/images/food_morog_polau_1798215697551.jpg",
+      "fallback_image_url": "/src/assets/images/dish_chicken_roast_pulao_1798216846903.jpg",
+      "priority": 10
+    },
     {
       "combo_id": "combo-pulao-roast-egg",
       "name": "Pulao + Chicken Roast + Egg",
@@ -499,52 +575,6 @@
   ],
   "platters": [
     {
-      "platter_id": "platter-morog-pulao",
-      "name": "Morog Pulao Platter",
-      "description": "Fragrant ghee pulao crowned with chicken roast, egg, salad, and a chilled soft drink.",
-      "ingredient_ids": [
-        "base-pulao",
-        "prot-chicken-roast",
-        "prot-egg",
-        "ext-salad",
-        "drk-soft"
-      ],
-      "image_url": "/src/assets/images/food_morog_polau_1798215697551.jpg",
-      "price_override": 185,
-      "active": true,
-      "sort_order": 1
-    },
-    {
-      "platter_id": "platter-beef-khichuri",
-      "name": "Beef Khichuri Platter",
-      "description": "Comforting bhuna khichuri paired with rich beef curry, tangy pickles, and salad.",
-      "ingredient_ids": [
-        "base-khichuri",
-        "prot-beef-curry",
-        "ext-pickles",
-        "ext-salad"
-      ],
-      "image_url": "/src/assets/images/dish_beef_khichuri_1798216843672.jpg",
-      "price_override": 220,
-      "active": true,
-      "sort_order": 2
-    },
-    {
-      "platter_id": "platter-kacchi",
-      "name": "Kacchi Biriyani Platter",
-      "description": "Classic Dhaka kacchi biriyani served with egg, cucumber salad, and cold drink.",
-      "ingredient_ids": [
-        "base-kacchi",
-        "prot-egg",
-        "ext-salad",
-        "drk-soft"
-      ],
-      "image_url": "/src/assets/images/dish_kacchi_biriyani_1798216842934.jpg",
-      "price_override": 260,
-      "active": true,
-      "sort_order": 3
-    },
-    {
       "platter_id": "platter-chinese",
       "name": "Chinese Platter",
       "description": "Chinese fried rice, crispy chicken fry, golden fries, vegetable, and chili sauce.",
@@ -558,7 +588,7 @@
       "image_url": "/src/assets/images/dish_chinese_platter_1798216844617.jpg",
       "price_override": 240,
       "active": true,
-      "sort_order": 4
+      "sort_order": 1
     },
     {
       "platter_id": "platter-chicken-rice",
@@ -574,25 +604,22 @@
       "image_url": "/src/assets/images/dish_plain_rice_beef_1798216845213.jpg",
       "price_override": 155,
       "active": true,
-      "sort_order": 5
+      "sort_order": 2
     },
     {
-      "platter_id": "platter-special-mixed",
-      "name": "Special Mixed Platter",
-      "description": "Festive feast with pulao, chicken roast, beef curry, egg, fries, salad, and drink.",
+      "platter_id": "platter-beef-khichuri",
+      "name": "Beef Khichuri Platter",
+      "description": "Comforting bhuna khichuri paired with tender beef, tangy pickles, and salad.",
       "ingredient_ids": [
-        "base-pulao",
-        "prot-chicken-roast",
-        "prot-beef-curry",
-        "prot-egg",
-        "ext-fries",
-        "ext-salad",
-        "drk-soft"
+        "base-khichuri",
+        "prot-beef",
+        "ext-pickles",
+        "ext-salad"
       ],
-      "image_url": "/src/assets/images/dish_chicken_roast_pulao_1798216846903.jpg",
-      "price_override": 320,
+      "image_url": "/src/assets/images/dish_beef_khichuri_1798216843672.jpg",
+      "price_override": 235,
       "active": true,
-      "sort_order": 6
+      "sort_order": 3
     }
   ],
   "responses": {},

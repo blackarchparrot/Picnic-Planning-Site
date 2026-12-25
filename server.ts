@@ -7,6 +7,7 @@ import { fileURLToPath } from 'node:url';
 import {
   INITIAL_COMBINATION_IMAGES,
   INITIAL_FOOD_ITEMS,
+  INITIAL_PARTICIPANTS,
   INITIAL_PLATTERS,
   computePersonalCost,
   type AdminOverviewPayload,
@@ -17,6 +18,7 @@ import {
   type FoodItem,
   type FoodStat,
   type LiveStatePayload,
+  type ParticipantProfile,
   type PlatterStat,
   type PollSettings,
   type PredefinedPlatter,
@@ -42,6 +44,10 @@ const DB_FILE = path.join(DATA_DIR, 'picnic-v2-db.json');
 const SAFE_UPLOAD_PATH_RE = /^\/api\/uploads\/[a-f0-9-]+\.(jpg|jpeg|png|webp|gif)$/;
 
 const ADMIN_COOKIE = 'ramna_sunny_admin';
+const MEMBER_COOKIE = 'ramna_member_id';
+const VALID_MEMBER_IDS = new Set(INITIAL_PARTICIPANTS.map((p) => p.id));
+const SAFE_HEX_COLOR_RE = /^#[0-9a-fA-F]{6}$/;
+const MEMBER_COOKIE_TTL_SEC = 365 * 24 * 60 * 60;
 const SESSION_TTL_MS = 14 * 24 * 60 * 60 * 1000;
 const SESSION_SECRET =
   process.env.SESSION_SECRET && process.env.SESSION_SECRET.trim().length >= 16
@@ -88,10 +94,11 @@ interface StoredSuggestionVote {
 }
 
 interface DatabaseSchema {
-  schema_version: 2;
+  schema_version: 3;
   version: number;
   admin_password_hash: string | null;
   settings: PollSettings;
+  participants: ParticipantProfile[];
   food_items: FoodItem[];
   combination_images: CombinationImage[];
   platters: PredefinedPlatter[];
@@ -192,6 +199,36 @@ function clearAdminCookie(req: Request, res: Response): void {
   } else {
     res.append('Set-Cookie', `${base}; SameSite=Lax`);
   }
+}
+
+function setMemberCookie(req: Request, res: Response, memberId: string): void {
+  const base = `${MEMBER_COOKIE}=${encodeURIComponent(memberId)}; Path=/; HttpOnly; Max-Age=${MEMBER_COOKIE_TTL_SEC}`;
+  if (isHttpsRequest(req)) {
+    res.append('Set-Cookie', `${base}; Secure; SameSite=None; Partitioned`);
+  } else {
+    res.append('Set-Cookie', `${base}; SameSite=Lax`);
+  }
+}
+
+function clearMemberCookie(req: Request, res: Response): void {
+  const base = `${MEMBER_COOKIE}=; Path=/; HttpOnly; Max-Age=0`;
+  if (isHttpsRequest(req)) {
+    res.append('Set-Cookie', `${base}; Secure; SameSite=None; Partitioned`);
+  } else {
+    res.append('Set-Cookie', `${base}; SameSite=Lax`);
+  }
+}
+
+function resolveActiveMemberId(req: Request): string | null {
+  const fromCookie = parseCookies(req)[MEMBER_COOKIE];
+  if (fromCookie && VALID_MEMBER_IDS.has(fromCookie)) {
+    return fromCookie;
+  }
+  const fromHeader = String(req.headers['x-participant-id'] || '').trim().toLowerCase();
+  if (fromHeader && VALID_MEMBER_IDS.has(fromHeader)) {
+    return fromHeader;
+  }
+  return null;
 }
 
 function isAdminAuthenticated(req: Request): boolean {
@@ -296,6 +333,12 @@ async function resolveUid(req: Request): Promise<string | null> {
   return null;
 }
 
+async function resolveActorUid(req: Request): Promise<string | null> {
+  const memberId = resolveActiveMemberId(req);
+  if (memberId) return memberId;
+  return await resolveUid(req);
+}
+
 // ------------------------------------------------------------------
 // Rate Limit & Validation Helpers
 // ------------------------------------------------------------------
@@ -358,10 +401,14 @@ function csvCell(value: unknown): string {
 // Database Persistence (Atomic File-Backed Store + Write Queue)
 // ------------------------------------------------------------------
 
+function isCustomImageUrl(url: string | undefined): boolean {
+  return Boolean(url && !url.startsWith('/src/assets/') && isSafeUrl(url));
+}
+
 function createInitialDb(): DatabaseSchema {
   const now = new Date().toISOString();
   return {
-    schema_version: 2,
+    schema_version: 3,
     version: 1,
     admin_password_hash: null,
     settings: {
@@ -369,11 +416,12 @@ function createInitialDb(): DatabaseSchema {
       menu_finalized: false,
       allow_multiple_lunch_bases: false,
       water_budget: 300,
-      water_litres: 27,
-      group_size: 9,
+      water_litres: 24,
+      group_size: 8,
       recommended_collection_per_person: 400,
       updated_at: now,
     },
+    participants: INITIAL_PARTICIPANTS.map((p) => ({ ...p })),
     food_items: INITIAL_FOOD_ITEMS.map((i) => ({ ...i })),
     combination_images: INITIAL_COMBINATION_IMAGES.map((c) => ({ ...c, ingredient_ids: [...c.ingredient_ids] })),
     platters: INITIAL_PLATTERS.map((p) => ({ ...p, ingredient_ids: [...p.ingredient_ids] })),
@@ -390,6 +438,19 @@ function persistDbSync(next: DatabaseSchema): void {
   fs.renameSync(tmp, DB_FILE);
 }
 
+function ensureAllParticipants(existing: ParticipantProfile[] | undefined): ParticipantProfile[] {
+  const existingMap = new Map((existing || []).map((p) => [p.id, p]));
+  return INITIAL_PARTICIPANTS.map((def) => {
+    const prev = existingMap.get(def.id);
+    const color = prev && SAFE_HEX_COLOR_RE.test(prev.color) ? prev.color : def.color;
+    const emoji =
+      prev && typeof prev.emoji === 'string' && prev.emoji.trim().length > 0 && prev.emoji.trim().length <= 16
+        ? prev.emoji.trim()
+        : def.emoji;
+    return { id: def.id, name: def.name, color, emoji };
+  });
+}
+
 function loadDb(): DatabaseSchema {
   fs.mkdirSync(DATA_DIR, { recursive: true });
   if (!fs.existsSync(DB_FILE)) {
@@ -398,13 +459,96 @@ function loadDb(): DatabaseSchema {
     return fresh;
   }
   try {
-    const parsed = JSON.parse(fs.readFileSync(DB_FILE, 'utf8')) as DatabaseSchema;
-    if (!parsed || parsed.schema_version !== 2 || !Array.isArray(parsed.food_items)) {
-      throw new Error('Incompatible DB schema');
+    const raw = JSON.parse(fs.readFileSync(DB_FILE, 'utf8')) as Omit<Partial<DatabaseSchema>, 'schema_version'> & {
+      schema_version?: number;
+    };
+    if (raw && raw.schema_version === 3 && Array.isArray(raw.food_items)) {
+      const upgraded: DatabaseSchema = {
+        ...(raw as DatabaseSchema),
+        participants: ensureAllParticipants(raw.participants),
+      };
+      return upgraded;
     }
-    return parsed;
+    if (raw && raw.schema_version === 2 && Array.isArray(raw.food_items)) {
+      // Clean migration from v2 -> v3 preserving admin password, suggestions, and any custom uploaded/external images
+      const oldItems = raw.food_items || [];
+      const oldItemById = new Map(oldItems.map((i) => [i.item_id, i]));
+      const oldItemByName = new Map(oldItems.map((i) => [i.name.toLowerCase(), i]));
+
+      const migratedItems: FoodItem[] = INITIAL_FOOD_ITEMS.map((item) => {
+        const match = oldItemById.get(item.item_id) || oldItemByName.get(item.name.toLowerCase());
+        if (match && isCustomImageUrl(match.image_url)) {
+          return { ...item, image_url: match.image_url };
+        }
+        return { ...item };
+      });
+
+      const oldCombos = raw.combination_images || [];
+      const oldComboById = new Map(oldCombos.map((c) => [c.combo_id, c]));
+      const oldComboByName = new Map(oldCombos.map((c) => [c.name.toLowerCase(), c]));
+      const migratedCombos: CombinationImage[] = INITIAL_COMBINATION_IMAGES.map((combo) => {
+        const match = oldComboById.get(combo.combo_id) || oldComboByName.get(combo.name.toLowerCase());
+        if (match && isCustomImageUrl(match.image_url)) {
+          return {
+            ...combo,
+            ingredient_ids: [...combo.ingredient_ids],
+            image_url: match.image_url,
+            fallback_image_url: isCustomImageUrl(match.fallback_image_url)
+              ? match.fallback_image_url
+              : combo.fallback_image_url,
+          };
+        }
+        return { ...combo, ingredient_ids: [...combo.ingredient_ids] };
+      });
+
+      const oldPlatters = raw.platters || [];
+      const oldPlatterById = new Map(oldPlatters.map((p) => [p.platter_id, p]));
+      const oldPlatterByName = new Map(oldPlatters.map((p) => [p.name.toLowerCase(), p]));
+      const migratedPlatters: PredefinedPlatter[] = INITIAL_PLATTERS.map((platter) => {
+        const match = oldPlatterById.get(platter.platter_id) || oldPlatterByName.get(platter.name.toLowerCase());
+        if (match && isCustomImageUrl(match.image_url)) {
+          return { ...platter, ingredient_ids: [...platter.ingredient_ids], image_url: match.image_url };
+        }
+        return { ...platter, ingredient_ids: [...platter.ingredient_ids] };
+      });
+
+      const oldResponses = raw.responses || {};
+      const migratedResponses: Record<string, ResponseRecord> = { ...oldResponses };
+
+      for (const resp of Object.values(migratedResponses)) {
+        resp.estimated_cost = computePersonalCost(resp.items, migratedItems, 8);
+      }
+
+      const now = new Date().toISOString();
+      const migrated: DatabaseSchema = {
+        schema_version: 3,
+        version: (raw.version || 1) + 1,
+        admin_password_hash: raw.admin_password_hash || null,
+        settings: {
+          voting_open: raw.settings?.voting_open ?? true,
+          menu_finalized: raw.settings?.menu_finalized ?? false,
+          allow_multiple_lunch_bases: raw.settings?.allow_multiple_lunch_bases ?? false,
+          water_budget: raw.settings?.water_budget ?? 300,
+          water_litres: raw.settings?.water_litres ?? 24,
+          group_size: 8,
+          recommended_collection_per_person: raw.settings?.recommended_collection_per_person ?? 400,
+          updated_at: now,
+        },
+        participants: INITIAL_PARTICIPANTS.map((p) => ({ ...p })),
+        food_items: migratedItems,
+        combination_images: migratedCombos,
+        platters: migratedPlatters,
+        responses: migratedResponses,
+        suggestions: raw.suggestions || {},
+        suggestion_votes: raw.suggestion_votes || {},
+      };
+      persistDbSync(migrated);
+      console.log('Migrated picnic DB cleanly from schema v2 to v3 (CSV data + 8 members).');
+      return migrated;
+    }
+    throw new Error('Incompatible DB schema');
   } catch (err) {
-    console.error('Initializing fresh v2 DB after read issue:', err);
+    console.error('Initializing fresh v3 DB after read issue:', err);
     const fresh = createInitialDb();
     persistDbSync(fresh);
     return fresh;
@@ -434,7 +578,7 @@ function buildLiveState(viewerUid: string | null, includeInactive = false): Live
   const allItems = [...db.food_items].sort((a, b) => a.sort_order - b.sort_order || a.name.localeCompare(b.name));
   const itemsForView = includeInactive ? allItems : allItems.filter((i) => i.active);
   const activeItemIds = new Set(allItems.filter((i) => i.active).map((i) => i.item_id));
-  const groupSize = Math.max(1, db.settings.group_size || 9);
+  const groupSize = Math.max(1, db.settings.group_size || 8);
 
   const responsesList = Object.values(db.responses);
   const voteCounts = new Map<string, number>();
@@ -536,9 +680,30 @@ function buildLiveState(viewerUid: string | null, includeInactive = false): Live
       }
     : null;
 
+  const enrichedParticipants: ParticipantProfile[] = db.participants.map((p) => {
+    const resp = db.responses[p.id];
+    const fallbackEmoji = INITIAL_PARTICIPANTS.find((d) => d.id === p.id)?.emoji || '🙂';
+    return {
+      id: p.id,
+      name: p.name,
+      color: p.color,
+      emoji: p.emoji || fallbackEmoji,
+      has_voted: Boolean(resp),
+      estimated_cost: resp ? computePersonalCost(resp.items, allItems, groupSize) : 0,
+      updated_at: resp?.updated_at || null,
+    };
+  });
+
+  const my_participant =
+    viewerUid && VALID_MEMBER_IDS.has(viewerUid)
+      ? enrichedParticipants.find((p) => p.id === viewerUid) || null
+      : null;
+
   return {
     version: db.version,
     settings: { ...db.settings },
+    participants: enrichedParticipants,
+    my_participant,
     food_items: itemsForView.map((i) => ({ ...i })),
     combination_images: [...db.combination_images].sort((a, b) => b.priority - a.priority),
     platters: activePlatters.map((p) => ({ ...p, ingredient_ids: [...p.ingredient_ids] })),
@@ -654,8 +819,79 @@ app.get('/api/health', (_req: Request, res: Response) => {
 });
 
 app.get('/api/state', async (req: Request, res: Response) => {
-  const uid = await resolveUid(req);
+  const uid = await resolveActorUid(req);
   res.json(buildLiveState(uid, false));
+});
+
+// ------------------------------------------------------------------
+// 8-Member Selection & Box Color Customization
+// ------------------------------------------------------------------
+
+app.post('/api/participants/select', async (req: Request, res: Response) => {
+  const participantId = typeof req.body?.participant_id === 'string' ? req.body.participant_id.trim().toLowerCase() : '';
+  if (!VALID_MEMBER_IDS.has(participantId)) {
+    res.status(400).json({ error: 'Please select one of the 8 picnic members.' });
+    return;
+  }
+  setMemberCookie(req, res, participantId);
+  const state = buildLiveState(participantId, false);
+  res.json({ participant: state.my_participant, state });
+});
+
+app.post('/api/participants/logout', (req: Request, res: Response) => {
+  clearMemberCookie(req, res);
+  res.json({ ok: true });
+});
+
+app.put('/api/participants/:participantId/color', async (req: Request, res: Response) => {
+  const participantId = String(req.params.participantId || '').trim().toLowerCase();
+  const color = typeof req.body?.color === 'string' ? req.body.color.trim() : '';
+  if (!VALID_MEMBER_IDS.has(participantId)) {
+    res.status(404).json({ error: 'Member not found.' });
+    return;
+  }
+  if (!SAFE_HEX_COLOR_RE.test(color)) {
+    res.status(400).json({ error: 'Choose a valid hex color (e.g. #246A42).' });
+    return;
+  }
+  await withWriteLock(() => {
+    const target = db.participants.find((p) => p.id === participantId);
+    if (!target) throw Object.assign(new Error('Member not found.'), { status: 404 });
+    target.color = color;
+    commitDb();
+  });
+  const actorUid = await resolveActorUid(req);
+  const state = buildLiveState(actorUid, false);
+  const updated = state.participants.find((p) => p.id === participantId) || null;
+  res.json({ participant: updated, state });
+});
+
+app.put('/api/participants/:participantId/emoji', async (req: Request, res: Response) => {
+  const participantId = String(req.params.participantId || '').trim().toLowerCase();
+  const rawEmoji = typeof req.body?.emoji === 'string' ? req.body.emoji.trim() : '';
+  if (!VALID_MEMBER_IDS.has(participantId)) {
+    res.status(404).json({ error: 'Member not found.' });
+    return;
+  }
+  if (!rawEmoji || rawEmoji.length > 16) {
+    res.status(400).json({ error: 'Please pick or type a valid emoji.' });
+    return;
+  }
+  // Reject plain HTML/control chars just to keep badge clean
+  if (/[<>\r\n\t]/.test(rawEmoji)) {
+    res.status(400).json({ error: 'Invalid emoji characters.' });
+    return;
+  }
+  await withWriteLock(() => {
+    const target = db.participants.find((p) => p.id === participantId);
+    if (!target) throw Object.assign(new Error('Member not found.'), { status: 404 });
+    target.emoji = rawEmoji;
+    commitDb();
+  });
+  const actorUid = await resolveActorUid(req);
+  const state = buildLiveState(actorUid, false);
+  const updated = state.participants.find((p) => p.id === participantId) || null;
+  res.json({ participant: updated, state });
 });
 
 app.get('/api/events', (req: Request, res: Response) => {
@@ -665,23 +901,22 @@ app.get('/api/events', (req: Request, res: Response) => {
   res.setHeader('X-Accel-Buffering', 'no');
   res.flushHeaders?.();
 
-  const uidHint = typeof req.query.uid === 'string' && req.query.uid.length <= 128 ? req.query.uid : null;
   const id = crypto.randomUUID();
-  const client: SseClient = { id, res, uid: uidHint };
+  const client: SseClient = { id, res, uid: null };
   sseClients.set(id, client);
 
-  // Send initial public state immediately (never expose private data in SSE)
+  // Send initial public aggregate state immediately (never expose personal data via SSE)
   const initial = buildLiveState(null, false);
   res.write(`event: state\ndata: ${JSON.stringify(initial)}\n\n`);
 
   req.on('close', () => sseClients.delete(id));
 });
 
-// Middleware requiring verified Firebase Anonymous UID
-async function requireFirebaseUser(req: Request, res: Response, next: NextFunction): Promise<void> {
-  const uid = await resolveUid(req);
+// Middleware allowing selected picnic member ID (cross-browser) OR verified Firebase Anonymous UID
+async function requireParticipantOrFirebase(req: Request, res: Response, next: NextFunction): Promise<void> {
+  const uid = await resolveActorUid(req);
   if (!uid) {
-    res.status(401).json({ error: 'Anonymous Firebase session required. Please wait a second and try again.' });
+    res.status(401).json({ error: 'Please pick your name box first to save your vote.' });
     return;
   }
   (req as Request & { uid: string }).uid = uid;
@@ -715,8 +950,8 @@ function sanitizeResponseItems(raw: unknown): Record<string, number> {
   return cleaned;
 }
 
-// One-response-per-UID initial submit
-app.post('/api/responses', requireFirebaseUser, async (req: Request, res: Response) => {
+// One-response-per-member/UID initial submit
+app.post('/api/responses', requireParticipantOrFirebase, async (req: Request, res: Response) => {
   const uid = (req as Request & { uid: string }).uid;
   try {
     const saved = await withWriteLock(() => {
@@ -725,7 +960,7 @@ app.post('/api/responses', requireFirebaseUser, async (req: Request, res: Respon
       }
       if (db.responses[uid]) {
         throw Object.assign(
-          new Error('You already submitted a response on this device. Use "Update My Response" to edit it.'),
+          new Error('You already submitted a response. Use "Update My Response" to edit it.'),
           { status: 409 },
         );
       }
@@ -735,9 +970,12 @@ app.post('/api/responses', requireFirebaseUser, async (req: Request, res: Respon
         db.platters.some((p) => p.platter_id === req.body.selected_platter_id)
           ? req.body.selected_platter_id
           : null;
+      const member = db.participants.find((p) => p.id === uid);
       const now = new Date().toISOString();
       const record: ResponseRecord = {
         uid,
+        participant_name: member?.name,
+        source: member ? 'member' : undefined,
         items,
         selected_platter_id,
         estimated_cost: computePersonalCost(items, db.food_items, db.settings.group_size),
@@ -756,8 +994,8 @@ app.post('/api/responses', requireFirebaseUser, async (req: Request, res: Respon
   }
 });
 
-// Edit existing response for same verified Firebase Anonymous UID
-app.put('/api/responses/me', requireFirebaseUser, async (req: Request, res: Response) => {
+// Edit existing response for same member ID or Firebase Anonymous UID
+app.put('/api/responses/me', requireParticipantOrFirebase, async (req: Request, res: Response) => {
   const uid = (req as Request & { uid: string }).uid;
   try {
     const saved = await withWriteLock(() => {
@@ -774,8 +1012,11 @@ app.put('/api/responses/me', requireFirebaseUser, async (req: Request, res: Resp
         db.platters.some((p) => p.platter_id === req.body.selected_platter_id)
           ? req.body.selected_platter_id
           : null;
+      const member = db.participants.find((p) => p.id === uid);
       const updated: ResponseRecord = {
         uid,
+        participant_name: member?.name || existing.participant_name,
+        source: member ? 'member' : existing.source,
         items,
         selected_platter_id,
         estimated_cost: computePersonalCost(items, db.food_items, db.settings.group_size),
@@ -795,7 +1036,7 @@ app.put('/api/responses/me', requireFirebaseUser, async (req: Request, res: Resp
 });
 
 // Community food suggestions
-app.post('/api/suggestions', requireFirebaseUser, async (req: Request, res: Response) => {
+app.post('/api/suggestions', requireParticipantOrFirebase, async (req: Request, res: Response) => {
   const uid = (req as Request & { uid: string }).uid;
   const name = typeof req.body?.name === 'string' ? req.body.name.trim() : '';
   const category = req.body?.category as SuggestionCategory;
@@ -851,7 +1092,7 @@ app.post('/api/suggestions', requireFirebaseUser, async (req: Request, res: Resp
   }
 });
 
-app.put('/api/suggestions/:suggestionId/vote', requireFirebaseUser, async (req: Request, res: Response) => {
+app.put('/api/suggestions/:suggestionId/vote', requireParticipantOrFirebase, async (req: Request, res: Response) => {
   const uid = (req as Request & { uid: string }).uid;
   const suggestionId = req.params.suggestionId;
   const vote = req.body?.vote as VoteDirection | null;
@@ -952,24 +1193,45 @@ app.post('/api/admin/logout', (req: Request, res: Response) => {
   res.json({ ok: true });
 });
 
+function getSubmissionDisplay(r: ResponseRecord): { name: string; color: string; is_guest: boolean } {
+  const member = db.participants.find((p) => p.id === r.uid);
+  if (member) {
+    return { name: member.name, color: member.color, is_guest: false };
+  }
+  const fallbackName =
+    r.participant_name ||
+    (r.uid.startsWith('Guest-')
+      ? r.uid
+      : `Guest-${crypto.createHash('sha256').update(r.uid).digest('hex').slice(0, 6).toUpperCase()}`);
+  return { name: fallbackName, color: '#8A8374', is_guest: true };
+}
+
 app.get('/api/admin/overview', requireAdmin, (_req: Request, res: Response) => {
   const live = buildLiveState(null, true);
   const submissions: AnonymousSubmissionView[] = Object.values(db.responses)
     .sort((a, b) => b.updated_at.localeCompare(a.updated_at))
-    .map((r) => ({
-      short_id: `Guest-${crypto.createHash('sha256').update(r.uid).digest('hex').slice(0, 6).toUpperCase()}`,
-      status: r.edit_count > 0 ? 'updated' : 'submitted',
-      items: r.items,
-      selected_platter_id: r.selected_platter_id,
-      estimated_cost: computePersonalCost(r.items, db.food_items, db.settings.group_size),
-      submitted_at: r.submitted_at,
-      updated_at: r.updated_at,
-      edit_count: r.edit_count,
-    }));
+    .map((r) => {
+      const display = getSubmissionDisplay(r);
+      return {
+        uid: r.uid,
+        short_id: display.name,
+        participant_name: display.name,
+        participant_color: display.color,
+        is_guest: display.is_guest,
+        status: r.edit_count > 0 ? 'updated' : 'submitted',
+        items: r.items,
+        selected_platter_id: r.selected_platter_id,
+        estimated_cost: computePersonalCost(r.items, db.food_items, db.settings.group_size),
+        submitted_at: r.submitted_at,
+        updated_at: r.updated_at,
+        edit_count: r.edit_count,
+      };
+    });
 
   const payload: AdminOverviewPayload = {
     admin_authenticated: true,
     admin_configured: isAdminConfigured(),
+    participants: live.participants,
     food_items: live.food_items,
     combination_images: live.combination_images,
     platters: live.platters,
@@ -982,6 +1244,110 @@ app.get('/api/admin/overview', requireAdmin, (_req: Request, res: Response) => {
     response_count: live.response_count,
   };
   res.json(payload);
+});
+
+// Per-entry vote management for /sunny (supports adding/creating votes for any of the 8 members + editing existing)
+app.put('/api/admin/responses/:uid', requireAdmin, async (req: Request, res: Response) => {
+  const targetUid = String(req.params.uid || '').trim();
+  try {
+    const updated = await withWriteLock(() => {
+      const existing = db.responses[targetUid];
+      const member = db.participants.find((p) => p.id === targetUid);
+      if (!existing && !member) {
+        throw Object.assign(new Error('Vote entry not found.'), { status: 404 });
+      }
+      const items = sanitizeResponseItems(req.body?.items);
+      const selected_platter_id =
+        req.body?.selected_platter_id === undefined
+          ? existing?.selected_platter_id ?? null
+          : typeof req.body?.selected_platter_id === 'string' &&
+              db.platters.some((p) => p.platter_id === req.body.selected_platter_id)
+            ? req.body.selected_platter_id
+            : null;
+      const now = new Date().toISOString();
+      const next: ResponseRecord = existing
+        ? {
+            ...existing,
+            participant_name: member?.name || existing.participant_name,
+            source: member ? 'member' : existing.source,
+            items,
+            selected_platter_id,
+            estimated_cost: computePersonalCost(items, db.food_items, db.settings.group_size),
+            updated_at: now,
+            edit_count: existing.edit_count + 1,
+          }
+        : {
+            uid: targetUid,
+            participant_name: member?.name,
+            source: 'member',
+            items,
+            selected_platter_id,
+            estimated_cost: computePersonalCost(items, db.food_items, db.settings.group_size),
+            submitted_at: now,
+            updated_at: now,
+            edit_count: 0,
+          };
+      db.responses[targetUid] = next;
+      commitDb();
+      return next;
+    });
+    res.json({ response: updated });
+  } catch (err) {
+    res.status((err as { status?: number }).status || 500).json({ error: (err as Error).message });
+  }
+});
+
+app.post('/api/admin/responses/:uid/assign', requireAdmin, async (req: Request, res: Response) => {
+  const sourceUid = String(req.params.uid || '').trim();
+  const targetId =
+    typeof req.body?.target_participant_id === 'string' ? req.body.target_participant_id.trim().toLowerCase() : '';
+  const overwrite = Boolean(req.body?.overwrite);
+
+  if (!VALID_MEMBER_IDS.has(targetId)) {
+    res.status(400).json({ error: 'Choose one of the 8 picnic members.' });
+    return;
+  }
+  try {
+    await withWriteLock(() => {
+      const existing = db.responses[sourceUid];
+      if (!existing) throw Object.assign(new Error('Vote entry not found.'), { status: 404 });
+      if (sourceUid === targetId) return;
+      if (db.responses[targetId] && !overwrite) {
+        const targetMember = db.participants.find((p) => p.id === targetId);
+        throw Object.assign(
+          new Error(`${targetMember?.name || targetId} already has a saved vote. Delete it first before reassigning.`),
+          { status: 409 },
+        );
+      }
+      const member = db.participants.find((p) => p.id === targetId);
+      db.responses[targetId] = {
+        ...existing,
+        uid: targetId,
+        participant_name: member?.name,
+        source: 'member',
+        updated_at: new Date().toISOString(),
+      };
+      delete db.responses[sourceUid];
+      commitDb();
+    });
+    res.json({ ok: true });
+  } catch (err) {
+    res.status((err as { status?: number }).status || 500).json({ error: (err as Error).message });
+  }
+});
+
+app.delete('/api/admin/responses/:uid', requireAdmin, async (req: Request, res: Response) => {
+  const targetUid = String(req.params.uid || '').trim();
+  try {
+    await withWriteLock(() => {
+      if (!db.responses[targetUid]) throw Object.assign(new Error('Vote entry not found.'), { status: 404 });
+      delete db.responses[targetUid];
+      commitDb();
+    });
+    res.json({ ok: true });
+  } catch (err) {
+    res.status((err as { status?: number }).status || 500).json({ error: (err as Error).message });
+  }
 });
 
 // Direct photo upload for /sunny (stored locally on server — no Firebase Storage)
@@ -1332,6 +1698,20 @@ app.put('/api/admin/suggestions/:suggestionId', requireAdmin, async (req: Reques
   }
 });
 
+app.delete('/api/admin/suggestions/:suggestionId', requireAdmin, async (req: Request, res: Response) => {
+  const suggestionId = req.params.suggestionId;
+  await withWriteLock(() => {
+    delete db.suggestions[suggestionId];
+    for (const [key, vote] of Object.entries(db.suggestion_votes)) {
+      if (vote.suggestion_id === suggestionId) {
+        delete db.suggestion_votes[key];
+      }
+    }
+    commitDb();
+  });
+  res.json({ ok: true });
+});
+
 // Settings & poll controls
 app.put('/api/admin/settings', requireAdmin, async (req: Request, res: Response) => {
   await withWriteLock(() => {
@@ -1389,12 +1769,12 @@ app.get('/api/admin/export-csv', requireAdmin, (_req: Request, res: Response) =>
   for (const p of live.platter_stats) {
     rows.push(['Platter', p.name, 'platter', p.votes, p.votes, '', '', `${p.percentage}%`].map(csvCell).join(','));
   }
-  for (const [uid, r] of Object.entries(db.responses)) {
-    const shortId = `Guest-${crypto.createHash('sha256').update(uid).digest('hex').slice(0, 6).toUpperCase()}`;
+  for (const r of Object.values(db.responses)) {
+    const display = getSubmissionDisplay(r);
     const summary = Object.entries(r.items)
       .map(([id, qty]) => `${itemNames.get(id) || id} x${qty}`)
       .join('; ');
-    rows.push(['Submission', shortId, r.edit_count > 0 ? 'updated' : 'submitted', '', '', '', r.estimated_cost, summary].map(csvCell).join(','));
+    rows.push(['Submission', display.name, r.edit_count > 0 ? 'updated' : 'submitted', '', '', '', computePersonalCost(r.items, db.food_items, db.settings.group_size), summary].map(csvCell).join(','));
   }
   res.setHeader('Content-Type', 'text/csv; charset=utf-8');
   res.setHeader('Content-Disposition', 'attachment; filename="ramna-picnic-results.csv"');

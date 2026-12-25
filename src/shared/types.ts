@@ -11,6 +11,51 @@ export type SuggestionCategory = 'breakfast' | 'lunch' | 'evening' | 'drinks' | 
 export type SuggestionStatus = 'pending' | 'approved' | 'rejected';
 export type VoteDirection = 'up' | 'down';
 
+export interface MemberColorOption {
+  name: string;
+  hex: string;
+}
+
+export const MEMBER_COLOR_OPTIONS: MemberColorOption[] = [
+  { name: 'Forest', hex: '#246A42' },
+  { name: 'Tangerine', hex: '#E97834' },
+  { name: 'Marigold', hex: '#E09F1F' },
+  { name: 'Berry', hex: '#C84B78' },
+  { name: 'Plum', hex: '#7A54B8' },
+  { name: 'Ocean', hex: '#2B79A8' },
+  { name: 'Teal', hex: '#1E8A7A' },
+  { name: 'Coral', hex: '#D95D48' },
+  { name: 'Sage', hex: '#5D8A5A' },
+  { name: 'Cobalt', hex: '#4361B8' },
+];
+
+export const MEMBER_EMOJI_OPTIONS: string[] = [
+  '☀️', '🌸', '😎', '✨', '🦋', '🍓',
+  '🔥', '🌷', '🐼', '🍉', '🎧', '🌟',
+  '🫶', '🍕', '🌿', '🧁', '🎀', '⚡',
+];
+
+export interface ParticipantProfile {
+  id: string;
+  name: string;
+  color: string;
+  emoji?: string;
+  has_voted?: boolean;
+  estimated_cost?: number;
+  updated_at?: string | null;
+}
+
+export const INITIAL_PARTICIPANTS: ParticipantProfile[] = [
+  { id: 'adiba', name: 'Adiba', color: '#C84B78', emoji: '🌸' },
+  { id: 'nahian', name: 'Nahian', color: '#2B79A8', emoji: '😎' },
+  { id: 'noor', name: 'Noor', color: '#7A54B8', emoji: '✨' },
+  { id: 'sumaiya', name: 'Sumaiya', color: '#E97834', emoji: '🦋' },
+  { id: 'alvina', name: 'Alvina', color: '#1E8A7A', emoji: '🌷' },
+  { id: 'meherab', name: 'Meherab', color: '#4361B8', emoji: '🔥' },
+  { id: 'ohona', name: 'Ohona', color: '#D95D48', emoji: '🍓' },
+  { id: 'sunny', name: 'Sunny', color: '#246A42', emoji: '☀️' },
+];
+
 export interface FoodItem {
   item_id: string;
   name: string;
@@ -49,6 +94,8 @@ export interface PredefinedPlatter {
 
 export interface ResponseRecord {
   uid: string;
+  participant_name?: string;
+  source?: 'member' | 'csv_import';
   items: Record<string, number>;
   selected_platter_id: string | null;
   estimated_cost: number;
@@ -117,7 +164,11 @@ export interface BudgetSummary {
 }
 
 export interface AnonymousSubmissionView {
+  uid: string;
   short_id: string;
+  participant_name: string;
+  participant_color: string;
+  is_guest: boolean;
   status: 'submitted' | 'updated';
   items: Record<string, number>;
   selected_platter_id: string | null;
@@ -130,6 +181,8 @@ export interface AnonymousSubmissionView {
 export interface LiveStatePayload {
   version: number;
   settings: PollSettings;
+  participants: ParticipantProfile[];
+  my_participant: ParticipantProfile | null;
   food_items: FoodItem[];
   combination_images: CombinationImage[];
   platters: PredefinedPlatter[];
@@ -146,6 +199,7 @@ export interface LiveStatePayload {
 export interface AdminOverviewPayload {
   admin_authenticated: boolean;
   admin_configured: boolean;
+  participants: ParticipantProfile[];
   food_items: FoodItem[];
   combination_images: CombinationImage[];
   platters: PredefinedPlatter[];
@@ -259,32 +313,33 @@ export function computePersonalCost(
   return Math.round(total * 100) / 100;
 }
 
+// Seeded directly from the user's latest exported CSV (30 items)
 export const INITIAL_FOOD_ITEMS: FoodItem[] = [
-  // Breakfast (interactive bucket)
-  { item_id: 'bread-loaf', name: 'Bread Loaf', category: 'breakfast', price: 50, description: 'Soft sliced milk bread loaf', image_url: ASSETS.breakfastSpread, max_qty: 2, is_shared: false, active: true, sort_order: 1, planned_qty: 4, emoji: '🍞' },
-  { item_id: 'egg', name: 'Egg', category: 'breakfast', price: 20, description: 'Fresh boiled picnic egg', image_url: ASSETS.breakfastSpread, max_qty: 2, is_shared: false, active: true, sort_order: 2, planned_qty: 9, emoji: '🥚' },
-  { item_id: 'banana', name: 'Banana', category: 'breakfast', price: 10, description: 'Ripe sweet yellow banana', image_url: ASSETS.breakfastSpread, max_qty: 2, is_shared: false, active: true, sort_order: 3, planned_qty: 9, emoji: '🍌' },
-  { item_id: 'jam', name: 'Jam Jar', category: 'breakfast', price: 250, description: 'Shared fruit jam jar for bread', image_url: ASSETS.breakfastSpread, max_qty: 1, is_shared: true, active: true, sort_order: 4, planned_qty: 1, emoji: '🍓' },
-  { item_id: 'juice', name: 'Juice', category: 'breakfast', price: 30, description: 'Chilled fruit juice pack', image_url: ASSETS.juiceDrinks, max_qty: 1, is_shared: false, active: true, sort_order: 5, planned_qty: 9, emoji: '🧃' },
+  // Breakfast
+  { item_id: 'bread-loaf', name: 'Bread Loaf', category: 'breakfast', price: 25, description: 'Soft sliced milk bread loaf', image_url: ASSETS.breakfastSpread, max_qty: 2, is_shared: false, active: true, sort_order: 1, planned_qty: 4, emoji: '🍞' },
+  { item_id: 'egg', name: 'Egg', category: 'breakfast', price: 20, description: 'Fresh boiled picnic egg', image_url: ASSETS.breakfastSpread, max_qty: 2, is_shared: false, active: true, sort_order: 2, planned_qty: 8, emoji: '🥚' },
+  { item_id: 'banana', name: 'Banana', category: 'breakfast', price: 10, description: 'Ripe sweet yellow banana', image_url: ASSETS.breakfastSpread, max_qty: 2, is_shared: false, active: true, sort_order: 3, planned_qty: 8, emoji: '🍌' },
+  { item_id: 'jam', name: 'Jam Jar(for all)', category: 'breakfast', price: 250, description: 'Shared fruit jam jar for bread', image_url: ASSETS.breakfastSpread, max_qty: 1, is_shared: true, active: true, sort_order: 4, planned_qty: 1, emoji: '🍓' },
+  { item_id: 'juice', name: 'Juice', category: 'breakfast', price: 30, description: 'Chilled fruit juice pack', image_url: ASSETS.juiceDrinks, max_qty: 1, is_shared: false, active: true, sort_order: 5, planned_qty: 8, emoji: '🧃' },
 
-  // Lunch Category A: Rice & Main Base
+  // Lunch Base
   { item_id: 'base-plain-rice', name: 'Plain Rice', category: 'lunch_base', price: 40, description: 'Steamed fluffy white rice', image_url: ASSETS.plainRiceBeef, max_qty: 1, is_shared: false, active: true, sort_order: 10, emoji: '🍚' },
   { item_id: 'base-pulao', name: 'Pulao', category: 'lunch_base', price: 80, description: 'Fragrant chinigura ghee pulao', image_url: ASSETS.chickenRoastPulao, max_qty: 1, is_shared: false, active: true, sort_order: 11, emoji: '🍛' },
   { item_id: 'base-fried-rice', name: 'Fried Rice', category: 'lunch_base', price: 90, description: 'Golden egg & veggie fried rice', image_url: ASSETS.chinesePlatter, max_qty: 1, is_shared: false, active: true, sort_order: 12, emoji: '🍳' },
   { item_id: 'base-khichuri', name: 'Khichuri', category: 'lunch_base', price: 90, description: 'Spiced Bengali bhuna khichuri', image_url: ASSETS.beefKhichuri, max_qty: 1, is_shared: false, active: true, sort_order: 13, emoji: '🥘' },
-  { item_id: 'base-kacchi', name: 'Kacchi Biriyani', category: 'lunch_base', price: 220, description: 'Classic Dhaka saffron kacchi', image_url: ASSETS.kacchiBiriyani, max_qty: 1, is_shared: false, active: true, sort_order: 14, emoji: '🍲' },
-  { item_id: 'base-chinese-rice', name: 'Chinese Fried Rice', category: 'lunch_base', price: 110, description: 'Wok-tossed Chinese fried rice', image_url: ASSETS.chinesePlatter, max_qty: 1, is_shared: false, active: true, sort_order: 15, emoji: '🥢' },
+  { item_id: 'base-chinese-rice', name: 'Chinese Fried Rice', category: 'lunch_base', price: 110, description: 'Wok-tossed Chinese fried rice', image_url: ASSETS.chinesePlatter, max_qty: 1, is_shared: false, active: true, sort_order: 14, emoji: '🥢' },
+  { item_id: 'base-kacchi', name: 'Kacchi Biriyani', category: 'lunch_base', price: 330, description: 'Classic Dhaka saffron kacchi', image_url: ASSETS.kacchiBiriyani, max_qty: 1, is_shared: false, active: true, sort_order: 15, emoji: '🍲' },
+  { item_id: 'base-morog-polao', name: 'Morog Polao', category: 'lunch_base', price: 160, description: 'Classic Dhaka-style morog polao', image_url: ASSETS.morogPolau, max_qty: 1, is_shared: false, active: true, sort_order: 16, emoji: '🍗' },
 
-  // Lunch Category B: Main Dishes / Proteins
+  // Lunch Proteins
   { item_id: 'prot-chicken', name: 'Chicken', category: 'lunch_protein', price: 70, description: 'Homestyle spiced chicken curry', image_url: ASSETS.morogPolau, max_qty: 2, is_shared: false, active: true, sort_order: 20, emoji: '🍗' },
   { item_id: 'prot-beef', name: 'Beef', category: 'lunch_protein', price: 110, description: 'Tender slow-cooked beef pieces', image_url: ASSETS.beefKhichuri, max_qty: 2, is_shared: false, active: true, sort_order: 21, emoji: '🥩' },
-  { item_id: 'prot-egg', name: 'Egg', category: 'lunch_protein', price: 25, description: 'Boiled or fried picnic egg', image_url: ASSETS.plainRiceBeef, max_qty: 2, is_shared: false, active: true, sort_order: 22, emoji: '🥚' },
+  { item_id: 'prot-egg', name: 'Egg', category: 'lunch_protein', price: 20, description: 'Boiled or fried picnic egg', image_url: ASSETS.plainRiceBeef, max_qty: 2, is_shared: false, active: true, sort_order: 22, emoji: '🥚' },
   { item_id: 'prot-chicken-roast', name: 'Chicken Roast', category: 'lunch_protein', price: 95, description: 'Glossy biye-bari chicken roast', image_url: ASSETS.chickenRoastPulao, max_qty: 2, is_shared: false, active: true, sort_order: 23, emoji: '🍗' },
   { item_id: 'prot-chicken-fry', name: 'Chicken Fry', category: 'lunch_protein', price: 75, description: 'Crispy golden fried chicken', image_url: ASSETS.chinesePlatter, max_qty: 2, is_shared: false, active: true, sort_order: 24, emoji: '🍗' },
   { item_id: 'prot-beef-curry', name: 'Beef Curry', category: 'lunch_protein', price: 120, description: 'Rich Dhaka-style beef bhuna', image_url: ASSETS.plainRiceBeef, max_qty: 2, is_shared: false, active: true, sort_order: 25, emoji: '🥘' },
-  { item_id: 'prot-grilled-chicken', name: 'Grilled Chicken', category: 'lunch_protein', price: 110, description: 'Smoky spiced grilled quarter', image_url: ASSETS.chickenRoastPulao, max_qty: 2, is_shared: false, active: true, sort_order: 26, emoji: '🔥' },
 
-  // Lunch Category C: Appetizers & Extras
+  // Lunch Extras
   { item_id: 'ext-salad', name: 'Salad', category: 'lunch_extra', price: 20, description: 'Fresh cucumber, tomato & lime', image_url: ASSETS.extrasBoard, max_qty: 2, is_shared: false, active: true, sort_order: 30, emoji: '🥗' },
   { item_id: 'ext-fries', name: 'French Fries', category: 'lunch_extra', price: 40, description: 'Crispy salted potato fries', image_url: ASSETS.extrasBoard, max_qty: 2, is_shared: false, active: true, sort_order: 31, emoji: '🍟' },
   { item_id: 'ext-chicken-wings', name: 'Crispy Wings', category: 'lunch_extra', price: 60, description: 'Crunchy spiced appetizer bites', image_url: ASSETS.chinesePlatter, max_qty: 2, is_shared: false, active: true, sort_order: 32, emoji: '🍗' },
@@ -292,17 +347,27 @@ export const INITIAL_FOOD_ITEMS: FoodItem[] = [
   { item_id: 'ext-pickles', name: 'Pickles', category: 'lunch_extra', price: 15, description: 'Tangy mango achar side', image_url: ASSETS.extrasBoard, max_qty: 2, is_shared: false, active: true, sort_order: 34, emoji: '🫙' },
   { item_id: 'ext-sauce', name: 'Sauce', category: 'lunch_extra', price: 10, description: 'Sweet chili & garlic dip', image_url: ASSETS.extrasBoard, max_qty: 2, is_shared: false, active: true, sort_order: 35, emoji: '🌶️' },
 
-  // Lunch Category D: Drinks
+  // Drinks
   { item_id: 'drk-soft', name: 'Soft Drinks', category: 'drinks', price: 25, description: 'Chilled sparkling cola or citrus', image_url: ASSETS.juiceDrinks, max_qty: 2, is_shared: false, active: true, sort_order: 40, emoji: '🥤' },
-  { item_id: 'drk-water', name: 'Water Bottle', category: 'drinks', price: 20, description: 'Extra chilled personal water bottle', image_url: ASSETS.juiceDrinks, max_qty: 2, is_shared: false, active: true, sort_order: 41, emoji: '💧' },
-  { item_id: 'drk-juice', name: 'Mango Juice', category: 'drinks', price: 30, description: 'Cold mango nectar drink', image_url: ASSETS.juiceDrinks, max_qty: 2, is_shared: false, active: true, sort_order: 42, emoji: '🥭' },
+  { item_id: 'drk-juice', name: 'Mango Juice', category: 'drinks', price: 30, description: 'Cold mango nectar drink', image_url: ASSETS.juiceDrinks, max_qty: 2, is_shared: false, active: true, sort_order: 41, emoji: '🥭' },
 
   // Evening refreshments
-  { item_id: 'snacks', name: 'Snacks', category: 'evening', price: 50, description: 'Crispy singara, samosa & chutney box', image_url: ASSETS.eveningSnacks, max_qty: 2, is_shared: false, active: true, sort_order: 50, planned_qty: 9, emoji: '🥟' },
-  { item_id: 'coffee', name: 'Coffee', category: 'evening', price: 20, description: 'Hot creamy milk coffee cup', image_url: ASSETS.coffeeCups, max_qty: 2, is_shared: false, active: true, sort_order: 51, planned_qty: 9, emoji: '☕' },
+  { item_id: 'snacks', name: 'Snacks/Jhalmuri', category: 'evening', price: 20, description: 'Spicy crispy jhalmuri & evening bites', image_url: ASSETS.eveningSnacks, max_qty: 2, is_shared: false, active: true, sort_order: 50, planned_qty: 8, emoji: '🥟' },
+  { item_id: 'coffee', name: 'Coffee', category: 'evening', price: 20, description: 'Hot creamy milk coffee cup', image_url: ASSETS.coffeeCups, max_qty: 2, is_shared: false, active: true, sort_order: 51, planned_qty: 8, emoji: '☕' },
+  { item_id: 'evn-chotpoti', name: 'Chotpoti', category: 'evening', price: 50, description: 'Tangy street-style chotpoti bowl', image_url: ASSETS.eveningSnacks, max_qty: 2, is_shared: false, active: true, sort_order: 52, planned_qty: 8, emoji: '🥣' },
+  { item_id: 'evn-fuchka', name: 'Fuchka/Velpuri', category: 'evening', price: 50, description: 'Crispy fuchka & velpuri with tok', image_url: ASSETS.eveningSnacks, max_qty: 2, is_shared: false, active: true, sort_order: 53, planned_qty: 8, emoji: '🥙' },
 ];
 
 export const INITIAL_COMBINATION_IMAGES: CombinationImage[] = [
+  {
+    combo_id: 'combo-morog-polao',
+    name: 'Morog Polao',
+    category: 'lunch',
+    ingredient_ids: ['base-morog-polao'],
+    image_url: ASSETS.morogPolau,
+    fallback_image_url: ASSETS.chickenRoastPulao,
+    priority: 10,
+  },
   {
     combo_id: 'combo-pulao-roast-egg',
     name: 'Pulao + Chicken Roast + Egg',
@@ -377,37 +442,8 @@ export const INITIAL_COMBINATION_IMAGES: CombinationImage[] = [
   },
 ];
 
+// Exact 3 platters from the user's latest exported CSV
 export const INITIAL_PLATTERS: PredefinedPlatter[] = [
-  {
-    platter_id: 'platter-morog-pulao',
-    name: 'Morog Pulao Platter',
-    description: 'Fragrant ghee pulao crowned with chicken roast, egg, salad, and a chilled soft drink.',
-    ingredient_ids: ['base-pulao', 'prot-chicken-roast', 'prot-egg', 'ext-salad', 'drk-soft'],
-    image_url: ASSETS.morogPolau,
-    price_override: 185,
-    active: true,
-    sort_order: 1,
-  },
-  {
-    platter_id: 'platter-beef-khichuri',
-    name: 'Beef Khichuri Platter',
-    description: 'Comforting bhuna khichuri paired with rich beef curry, tangy pickles, and salad.',
-    ingredient_ids: ['base-khichuri', 'prot-beef-curry', 'ext-pickles', 'ext-salad'],
-    image_url: ASSETS.beefKhichuri,
-    price_override: 220,
-    active: true,
-    sort_order: 2,
-  },
-  {
-    platter_id: 'platter-kacchi',
-    name: 'Kacchi Biriyani Platter',
-    description: 'Classic Dhaka kacchi biriyani served with egg, cucumber salad, and cold drink.',
-    ingredient_ids: ['base-kacchi', 'prot-egg', 'ext-salad', 'drk-soft'],
-    image_url: ASSETS.kacchiBiriyani,
-    price_override: 260,
-    active: true,
-    sort_order: 3,
-  },
   {
     platter_id: 'platter-chinese',
     name: 'Chinese Platter',
@@ -416,7 +452,7 @@ export const INITIAL_PLATTERS: PredefinedPlatter[] = [
     image_url: ASSETS.chinesePlatter,
     price_override: 240,
     active: true,
-    sort_order: 4,
+    sort_order: 1,
   },
   {
     platter_id: 'platter-chicken-rice',
@@ -426,16 +462,85 @@ export const INITIAL_PLATTERS: PredefinedPlatter[] = [
     image_url: ASSETS.plainRiceBeef,
     price_override: 155,
     active: true,
-    sort_order: 5,
+    sort_order: 2,
   },
   {
-    platter_id: 'platter-special-mixed',
-    name: 'Special Mixed Platter',
-    description: 'Festive feast with pulao, chicken roast, beef curry, egg, fries, salad, and drink.',
-    ingredient_ids: ['base-pulao', 'prot-chicken-roast', 'prot-beef-curry', 'prot-egg', 'ext-fries', 'ext-salad', 'drk-soft'],
-    image_url: ASSETS.chickenRoastPulao,
-    price_override: 320,
+    platter_id: 'platter-beef-khichuri',
+    name: 'Beef Khichuri Platter',
+    description: 'Comforting bhuna khichuri paired with tender beef, tangy pickles, and salad.',
+    ingredient_ids: ['base-khichuri', 'prot-beef', 'ext-pickles', 'ext-salad'],
+    image_url: ASSETS.beefKhichuri,
+    price_override: 235,
     active: true,
-    sort_order: 6,
+    sort_order: 3,
   },
 ];
+
+// Exact 4 existing submissions from the user's latest exported CSV
+export const INITIAL_CSV_RESPONSES: Record<string, ResponseRecord> = {
+  'Guest-F928F1': {
+    uid: 'Guest-F928F1',
+    participant_name: 'Guest-F928F1',
+    source: 'csv_import',
+    items: { coffee: 1 },
+    selected_platter_id: null,
+    estimated_cost: 20,
+    submitted_at: '2026-12-25T10:00:00.000Z',
+    updated_at: '2026-12-25T11:30:00.000Z',
+    edit_count: 1,
+  },
+  'Guest-EC1F19': {
+    uid: 'Guest-EC1F19',
+    participant_name: 'Guest-EC1F19',
+    source: 'csv_import',
+    items: { 'base-khichuri': 1, 'ext-pickles': 1, 'prot-beef': 1, 'ext-salad': 1 },
+    selected_platter_id: 'platter-beef-khichuri',
+    estimated_cost: 235,
+    submitted_at: '2026-12-25T10:05:00.000Z',
+    updated_at: '2026-12-25T10:05:00.000Z',
+    edit_count: 0,
+  },
+  'Guest-F72D40': {
+    uid: 'Guest-F72D40',
+    participant_name: 'Guest-F72D40',
+    source: 'csv_import',
+    items: {
+      'bread-loaf': 1,
+      egg: 1,
+      banana: 1,
+      jam: 1,
+      'base-morog-polao': 1,
+      'drk-soft': 1,
+      snacks: 1,
+      coffee: 1,
+    },
+    selected_platter_id: null,
+    estimated_cost: 311.25,
+    submitted_at: '2026-12-25T10:12:00.000Z',
+    updated_at: '2026-12-25T10:12:00.000Z',
+    edit_count: 0,
+  },
+  'Guest-EE19D9': {
+    uid: 'Guest-EE19D9',
+    participant_name: 'Guest-EE19D9',
+    source: 'csv_import',
+    items: {
+      'bread-loaf': 1,
+      banana: 1,
+      jam: 1,
+      juice: 1,
+      'base-morog-polao': 1,
+      'ext-salad': 1,
+      'drk-juice': 1,
+      snacks: 1,
+      'evn-chotpoti': 1,
+      'evn-fuchka': 1,
+      coffee: 1,
+    },
+    selected_platter_id: null,
+    estimated_cost: 446.25,
+    submitted_at: '2026-12-25T10:20:00.000Z',
+    updated_at: '2026-12-25T11:45:00.000Z',
+    edit_count: 1,
+  },
+};

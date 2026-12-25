@@ -4,6 +4,7 @@ import type {
   FoodCategory,
   FoodItem,
   LiveStatePayload,
+  ParticipantProfile,
   PollSettings,
   PredefinedPlatter,
   ResponseRecord,
@@ -14,12 +15,37 @@ import type {
 import { getFreshIdToken } from './firebase';
 import { prepareImageForUpload } from './imageUpload';
 
+export const MEMBER_STORAGE_KEY = 'ramna_active_member_v3';
+
+export function getStoredMemberId(): string | null {
+  try {
+    const id = localStorage.getItem(MEMBER_STORAGE_KEY);
+    return id ? id.trim().toLowerCase() : null;
+  } catch {
+    return null;
+  }
+}
+
+export function setStoredMemberId(id: string | null): void {
+  try {
+    if (id) localStorage.setItem(MEMBER_STORAGE_KEY, id.trim().toLowerCase());
+    else localStorage.removeItem(MEMBER_STORAGE_KEY);
+  } catch {
+    // ignore storage errors
+  }
+}
+
 async function requestJson<T>(url: string, options: RequestInit = {}, includeBearer = true): Promise<T> {
   const headers: Record<string, string> = {
     'Content-Type': 'application/json',
     'X-Requested-With': 'RamnaPicnic',
     ...((options.headers as Record<string, string>) || {}),
   };
+
+  const activeMember = getStoredMemberId();
+  if (activeMember) {
+    headers['X-Participant-Id'] = activeMember;
+  }
 
   if (includeBearer) {
     const token = await getFreshIdToken();
@@ -53,6 +79,44 @@ async function requestJson<T>(url: string, options: RequestInit = {}, includeBea
 
 export const api = {
   getState: () => requestJson<LiveStatePayload>('/api/state'),
+
+  selectParticipant: async (participant_id: string) => {
+    setStoredMemberId(participant_id);
+    const res = await requestJson<{ participant: ParticipantProfile | null; state: LiveStatePayload }>(
+      '/api/participants/select',
+      {
+        method: 'POST',
+        body: JSON.stringify({ participant_id }),
+      },
+      false,
+    );
+    return res;
+  },
+
+  logoutParticipant: async () => {
+    setStoredMemberId(null);
+    return requestJson<{ ok: boolean }>('/api/participants/logout', { method: 'POST' }, false);
+  },
+
+  updateParticipantColor: (participantId: string, color: string) =>
+    requestJson<{ participant: ParticipantProfile | null; state: LiveStatePayload }>(
+      `/api/participants/${encodeURIComponent(participantId)}/color`,
+      {
+        method: 'PUT',
+        body: JSON.stringify({ color }),
+      },
+      false,
+    ),
+
+  updateParticipantEmoji: (participantId: string, emoji: string) =>
+    requestJson<{ participant: ParticipantProfile | null; state: LiveStatePayload }>(
+      `/api/participants/${encodeURIComponent(participantId)}/emoji`,
+      {
+        method: 'PUT',
+        body: JSON.stringify({ emoji }),
+      },
+      false,
+    ),
 
   submitResponse: (items: Record<string, number>, selected_platter_id: string | null) =>
     requestJson<{ response: ResponseRecord; state: LiveStatePayload }>('/api/responses', {
@@ -178,6 +242,28 @@ export const api = {
     requestJson<{ ok: boolean }>(`/api/admin/suggestions/${encodeURIComponent(suggestionId)}`, {
       method: 'PUT',
       body: JSON.stringify({ status, add_to_menu }),
+    }, false),
+
+  deleteAdminSuggestion: (suggestionId: string) =>
+    requestJson<{ ok: boolean }>(`/api/admin/suggestions/${encodeURIComponent(suggestionId)}`, {
+      method: 'DELETE',
+    }, false),
+
+  updateAdminResponse: (uid: string, items: Record<string, number>, selected_platter_id?: string | null) =>
+    requestJson<{ response: ResponseRecord }>(`/api/admin/responses/${encodeURIComponent(uid)}`, {
+      method: 'PUT',
+      body: JSON.stringify({ items, selected_platter_id }),
+    }, false),
+
+  assignAdminResponse: (uid: string, target_participant_id: string) =>
+    requestJson<{ ok: boolean }>(`/api/admin/responses/${encodeURIComponent(uid)}/assign`, {
+      method: 'POST',
+      body: JSON.stringify({ target_participant_id }),
+    }, false),
+
+  deleteAdminResponse: (uid: string) =>
+    requestJson<{ ok: boolean }>(`/api/admin/responses/${encodeURIComponent(uid)}`, {
+      method: 'DELETE',
     }, false),
 
   updateSettings: (patch: Partial<PollSettings>) =>

@@ -1,6 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react';
-import { ArrowLeft, Download, ImagePlus, KeyRound, Link2, Loader2, Lock, Plus, Trash2, X } from 'lucide-react';
-import type { AdminOverviewPayload, PollSettings, PredefinedPlatter } from '../shared/types';
+import { ArrowLeft, Check, Download, ImagePlus, KeyRound, Link2, Loader2, Lock, Minus, Pencil, Plus, Trash2, UserCheck, X } from 'lucide-react';
+import type { AdminOverviewPayload, AnonymousSubmissionView, FoodItem, ParticipantProfile, PollSettings, PredefinedPlatter } from '../shared/types';
 import { formatBDT } from '../shared/types';
 import { api } from '../lib/api';
 import { isValidImageUrl } from '../lib/firebase';
@@ -428,84 +428,21 @@ export function SunnyAdminPage({ onBackHome, onMenuChanged }: SunnyAdminPageProp
         )}
 
         {overview && tab === 'submissions' && (
-          <section className="rounded-2xl border border-[#EAE1CE] bg-white p-5 space-y-3">
-            <h3 className="font-display text-xl font-semibold text-[#1F3024]">
-              Anonymous Submissions ({overview.submissions.length})
-            </h3>
-            {overview.submissions.length === 0 ? (
-              <p className="text-sm text-[#586B5D]">No participants have submitted yet.</p>
-            ) : (
-              <div className="divide-y divide-[#EAE1CE]/70">
-                {overview.submissions.map((s) => (
-                  <div key={s.short_id} className="flex flex-col gap-1.5 py-3 text-sm sm:flex-row sm:items-center sm:justify-between">
-                    <div>
-                      <p className="font-mono text-xs font-semibold text-[#1F3024]">
-                        {s.short_id}{' '}
-                        <span className="ml-2 font-sans text-[#246A42] capitalize">{s.status}</span>
-                      </p>
-                      <p className="text-xs text-[#586B5D]">
-                        {Object.entries(s.items)
-                          .map(([id, qty]) => `${itemNameMap.get(id) || id} ×${qty}`)
-                          .join(', ')}
-                      </p>
-                    </div>
-                    <span className="font-mono text-sm font-semibold text-[#246A42] tabular-nums">
-                      {formatBDT(s.estimated_cost)}
-                    </span>
-                  </div>
-                ))}
-              </div>
-            )}
-          </section>
+          <AdminVotesManager
+            submissions={overview.submissions}
+            participants={overview.participants}
+            foodItems={overview.food_items}
+            onChanged={loadOverview}
+            onFeedback={showFeedback}
+          />
         )}
 
         {overview && tab === 'suggestions' && (
-          <section className="rounded-2xl border border-[#EAE1CE] bg-white p-5 space-y-3">
-            <h3 className="font-display text-xl font-semibold text-[#1F3024]">Suggested Foods</h3>
-            {overview.suggestions.length === 0 ? (
-              <p className="text-sm text-[#586B5D]">No community suggestions yet.</p>
-            ) : (
-              <div className="divide-y divide-[#EAE1CE]/70">
-                {overview.suggestions.map((sug) => (
-                  <div key={sug.suggestion_id} className="flex flex-col gap-2 py-3 sm:flex-row sm:items-center sm:justify-between">
-                    <div>
-                      <p className="text-sm font-semibold text-[#1F3024]">
-                        {sug.name}{' '}
-                        <span className="font-mono text-xs text-[#246A42]">{formatBDT(sug.estimated_price)}</span>
-                      </p>
-                      <p className="text-xs text-[#586B5D] capitalize">
-                        {sug.category} · {sug.status} · +{sug.upvotes} / -{sug.downvotes}
-                      </p>
-                    </div>
-                    <div className="flex flex-wrap gap-2">
-                      <button
-                        type="button"
-                        onClick={async () => {
-                          await api.updateSuggestionStatus(sug.suggestion_id, 'approved', true);
-                          await loadOverview();
-                          showFeedback('ok', 'Approved and added to official menu.');
-                        }}
-                        className="min-h-[36px] rounded-lg bg-[#246A42] px-3 text-xs font-semibold text-white"
-                      >
-                        Approve & Add
-                      </button>
-                      <button
-                        type="button"
-                        onClick={async () => {
-                          await api.updateSuggestionStatus(sug.suggestion_id, 'rejected', false);
-                          await loadOverview();
-                          showFeedback('ok', 'Suggestion rejected.');
-                        }}
-                        className="min-h-[36px] rounded-lg border border-red-200 px-3 text-xs font-semibold text-red-700"
-                      >
-                        Reject
-                      </button>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            )}
-          </section>
+          <AdminSuggestionsManager
+            suggestions={overview.suggestions}
+            onChanged={loadOverview}
+            onFeedback={showFeedback}
+          />
         )}
 
         {settingsDraft && tab === 'settings' && (
@@ -633,6 +570,578 @@ export function SunnyAdminPage({ onBackHome, onMenuChanged }: SunnyAdminPageProp
         )}
       </main>
     </div>
+  );
+}
+
+function AdminVotesManager({
+  submissions,
+  participants,
+  foodItems,
+  onChanged,
+  onFeedback,
+}: {
+  submissions: AnonymousSubmissionView[];
+  participants: ParticipantProfile[];
+  foodItems: FoodItem[];
+  onChanged: () => Promise<void>;
+  onFeedback: (kind: 'ok' | 'err', text: string) => void;
+}) {
+  const [editingUid, setEditingUid] = useState<string | null>(null);
+  const [editItems, setEditItems] = useState<Record<string, number>>({});
+  const [addItemId, setAddItemId] = useState<string>('');
+  const [confirmDeleteUid, setConfirmDeleteUid] = useState<string | null>(null);
+  const [confirmClearAll, setConfirmClearAll] = useState(false);
+  const [assignTargets, setAssignTargets] = useState<Record<string, string>>({});
+  const [busyUid, setBusyUid] = useState<string | null>(null);
+
+  const itemMap = new Map(foodItems.map((i) => [i.item_id, i]));
+  const activeItems = foodItems.filter((i) => i.active);
+  const subByUid = new Map(submissions.map((s) => [s.uid, s]));
+  const guestSubmissions = submissions.filter((s) => s.is_guest);
+
+  function startEdit(uid: string, initialItems: Record<string, number>) {
+    setConfirmDeleteUid(null);
+    setConfirmClearAll(false);
+    setEditingUid(uid);
+    setEditItems({ ...initialItems });
+    setAddItemId('');
+  }
+
+  function adjustQty(itemId: string, delta: number) {
+    const maxQty = itemMap.get(itemId)?.max_qty ?? 5;
+    setEditItems((prev) => {
+      const next = (prev[itemId] || 0) + delta;
+      const copy = { ...prev };
+      if (next <= 0) delete copy[itemId];
+      else copy[itemId] = Math.min(maxQty, next);
+      return copy;
+    });
+  }
+
+  async function saveEdit(uid: string, displayName: string, isNew: boolean) {
+    setBusyUid(uid);
+    try {
+      await api.updateAdminResponse(uid, editItems);
+      setEditingUid(null);
+      await onChanged();
+      onFeedback('ok', isNew ? `Added vote for ${displayName}!` : `Updated ${displayName}'s vote live!`);
+    } catch (err) {
+      onFeedback('err', err instanceof Error ? err.message : 'Could not save vote.');
+    } finally {
+      setBusyUid(null);
+    }
+  }
+
+  async function handleAssign(uid: string) {
+    const target = assignTargets[uid];
+    if (!target) {
+      onFeedback('err', 'Choose a member first.');
+      return;
+    }
+    setBusyUid(uid);
+    try {
+      await api.assignAdminResponse(uid, target);
+      await onChanged();
+      onFeedback('ok', `Assigned vote to ${participants.find((p) => p.id === target)?.name || target}!`);
+    } catch (err) {
+      onFeedback('err', err instanceof Error ? err.message : 'Could not reassign vote.');
+    } finally {
+      setBusyUid(null);
+    }
+  }
+
+  async function handleDelete(uid: string, displayName: string) {
+    setBusyUid(uid);
+    try {
+      await api.deleteAdminResponse(uid);
+      setConfirmDeleteUid(null);
+      await onChanged();
+      onFeedback('ok', `Deleted ${displayName}'s vote.`);
+    } catch (err) {
+      onFeedback('err', err instanceof Error ? err.message : 'Could not delete vote.');
+    } finally {
+      setBusyUid(null);
+    }
+  }
+
+  async function handleClearAll() {
+    setBusyUid('__all__');
+    try {
+      await api.resetPoll('RESET', false);
+      setConfirmClearAll(false);
+      setEditingUid(null);
+      await onChanged();
+      onFeedback('ok', 'All votes have been cleared.');
+    } catch (err) {
+      onFeedback('err', err instanceof Error ? err.message : 'Could not clear votes.');
+    } finally {
+      setBusyUid(null);
+    }
+  }
+
+  function renderInlineEditor(uid: string, displayName: string, isNew: boolean) {
+    const isBusy = busyUid === uid;
+    const availableToAdd = activeItems.filter((i) => !editItems[i.item_id]);
+
+    return (
+      <div className="rounded-xl border border-[#EAE1CE] bg-[#FFF9EF] p-3.5 space-y-3">
+        {Object.keys(editItems).length === 0 ? (
+          <p className="text-xs text-[#586B5D]">Pick items below to build {displayName}’s vote.</p>
+        ) : (
+          <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+            {Object.entries(editItems).map(([id, qty]) => {
+              const info = itemMap.get(id);
+              return (
+                <div
+                  key={id}
+                  className="flex items-center justify-between gap-2 rounded-lg border border-[#EAE1CE] bg-white px-2.5 py-2"
+                >
+                  <div className="min-w-0">
+                    <p className="truncate text-xs font-semibold text-[#1F3024]">
+                      {info?.name || id}
+                    </p>
+                    <p className="font-mono text-[10px] text-[#586B5D]">
+                      {formatBDT(info?.price || 0)}
+                    </p>
+                  </div>
+                  <div className="flex items-center gap-1 shrink-0">
+                    <button
+                      type="button"
+                      onClick={() => adjustQty(id, -1)}
+                      className="flex h-7 w-7 items-center justify-center rounded-md border border-[#EAE1CE] bg-[#FFF9EF]"
+                    >
+                      <Minus className="h-3 w-3" />
+                    </button>
+                    <span className="w-5 text-center font-mono text-xs font-bold tabular-nums">{qty}</span>
+                    <button
+                      type="button"
+                      onClick={() => adjustQty(id, 1)}
+                      className="flex h-7 w-7 items-center justify-center rounded-md bg-[#246A42] text-white"
+                    >
+                      <Plus className="h-3 w-3" />
+                    </button>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        )}
+
+        {availableToAdd.length > 0 && (
+          <div className="flex flex-wrap items-center gap-2">
+            <select
+              value={addItemId}
+              onChange={(e) => setAddItemId(e.target.value)}
+              className="min-h-[36px] flex-1 rounded-lg border border-[#EAE1CE] bg-white px-2.5 text-xs"
+            >
+              <option value="">+ Add food item…</option>
+              {availableToAdd.map((item) => (
+                <option key={item.item_id} value={item.item_id}>
+                  {item.name} ({formatBDT(item.price)})
+                </option>
+              ))}
+            </select>
+            <button
+              type="button"
+              disabled={!addItemId}
+              onClick={() => {
+                if (!addItemId) return;
+                adjustQty(addItemId, 1);
+                setAddItemId('');
+              }}
+              className="min-h-[36px] rounded-lg border border-[#246A42] bg-white px-3 text-xs font-semibold text-[#246A42] disabled:opacity-40"
+            >
+              Add
+            </button>
+          </div>
+        )}
+
+        <div className="flex items-center justify-end gap-2 border-t border-[#EAE1CE] pt-2.5">
+          <button
+            type="button"
+            onClick={() => setEditingUid(null)}
+            className="min-h-[36px] rounded-lg border border-[#EAE1CE] bg-white px-3 text-xs font-semibold text-[#586B5D]"
+          >
+            Cancel
+          </button>
+          <button
+            type="button"
+            disabled={isBusy || Object.keys(editItems).length === 0}
+            onClick={() => void saveEdit(uid, displayName, isNew)}
+            className="inline-flex min-h-[36px] items-center gap-1 rounded-lg bg-[#246A42] px-3.5 text-xs font-semibold text-white disabled:opacity-40"
+          >
+            <Check className="h-3.5 w-3.5" />
+            {isNew ? 'Save Vote' : 'Save Changes'}
+          </button>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="space-y-5">
+      {/* All 8 Members Overview & Manager */}
+      <section className="rounded-2xl border border-[#EAE1CE] bg-white p-5 space-y-4">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <h3 className="font-display text-xl font-semibold text-[#1F3024]">
+              Everyone’s Votes ({submissions.length}/{participants.length})
+            </h3>
+            <p className="text-xs text-[#586B5D]">
+              View, add, edit, or delete votes for each of the 8 picnic members live.
+            </p>
+          </div>
+
+          {submissions.length > 0 && (
+            !confirmClearAll ? (
+              <button
+                type="button"
+                disabled={busyUid === '__all__'}
+                onClick={() => setConfirmClearAll(true)}
+                className="inline-flex min-h-[36px] items-center gap-1.5 rounded-lg border border-red-200 bg-red-50 px-3 text-xs font-semibold text-red-700 hover:bg-red-100"
+              >
+                <Trash2 className="h-3.5 w-3.5" />
+                Clear All Votes
+              </button>
+            ) : (
+              <div className="flex items-center gap-1.5 rounded-lg border border-red-200 bg-red-50 px-2.5 py-1">
+                <span className="text-[11px] font-semibold text-red-800">Clear all {submissions.length}?</span>
+                <button
+                  type="button"
+                  disabled={busyUid === '__all__'}
+                  onClick={() => void handleClearAll()}
+                  className="rounded-md bg-red-700 px-2.5 py-1 text-[11px] font-semibold text-white"
+                >
+                  Yes
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setConfirmClearAll(false)}
+                  className="rounded-md border border-red-200 bg-white px-2.5 py-1 text-[11px] font-semibold text-[#586B5D]"
+                >
+                  Cancel
+                </button>
+              </div>
+            )
+          )}
+        </div>
+
+        <div className="divide-y divide-[#EAE1CE]/80">
+          {participants.map((member) => {
+            const sub = subByUid.get(member.id);
+            const isEditing = editingUid === member.id;
+            const isConfirmingDelete = confirmDeleteUid === member.id;
+            const isBusy = busyUid === member.id;
+
+            return (
+              <div key={member.id} className="py-3.5 space-y-3">
+                <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+                  <div className="space-y-1 min-w-0">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span
+                        className="h-3.5 w-3.5 shrink-0 rounded-full ring-1 ring-black/10"
+                        style={{ backgroundColor: member.color }}
+                      />
+                      {member.emoji && <span className="text-sm leading-none">{member.emoji}</span>}
+                      <span className="font-display text-base font-semibold text-[#1F3024]">
+                        {member.name}
+                      </span>
+                      {sub ? (
+                        <>
+                          <span className="rounded-md bg-[#EAF4EC] px-1.5 py-0.5 text-[10px] font-semibold text-[#246A42] capitalize">
+                            {sub.status}
+                          </span>
+                          <span className="font-mono text-sm font-semibold text-[#246A42] tabular-nums">
+                            {formatBDT(sub.estimated_cost)}
+                          </span>
+                        </>
+                      ) : (
+                        <span className="text-[11px] font-medium text-[#8B7E64]">
+                          No vote yet
+                        </span>
+                      )}
+                    </div>
+
+                    {sub && (
+                      <p className="text-xs leading-relaxed text-[#586B5D]">
+                        {Object.entries(sub.items)
+                          .map(([id, qty]) => `${itemMap.get(id)?.name || id} ×${qty}`)
+                          .join(', ')}
+                      </p>
+                    )}
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-2 shrink-0">
+                    <button
+                      type="button"
+                      disabled={isBusy}
+                      onClick={() => (isEditing ? setEditingUid(null) : startEdit(member.id, sub?.items || {}))}
+                      className={`inline-flex min-h-[34px] items-center gap-1 rounded-lg px-2.5 text-xs font-semibold ${
+                        sub
+                          ? 'border border-[#EAE1CE] bg-white text-[#1F3024] hover:border-[#246A42]'
+                          : 'bg-[#246A42] text-white hover:bg-[#1B5333]'
+                      }`}
+                    >
+                      {sub ? <Pencil className="h-3.5 w-3.5" /> : <Plus className="h-3.5 w-3.5" />}
+                      {isEditing ? 'Close' : sub ? 'Edit' : 'Add Vote'}
+                    </button>
+
+                    {sub && (
+                      !isConfirmingDelete ? (
+                        <button
+                          type="button"
+                          disabled={isBusy}
+                          onClick={() => {
+                            setEditingUid(null);
+                            setConfirmDeleteUid(member.id);
+                          }}
+                          className="inline-flex min-h-[34px] items-center gap-1 rounded-lg border border-red-200 bg-white px-2.5 text-xs font-semibold text-red-700 hover:bg-red-50"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                          Delete
+                        </button>
+                      ) : (
+                        <div className="flex items-center gap-1.5 rounded-lg border border-red-200 bg-red-50 px-2 py-1">
+                          <span className="text-[11px] font-semibold text-red-800">Sure?</span>
+                          <button
+                            type="button"
+                            disabled={isBusy}
+                            onClick={() => void handleDelete(member.id, member.name)}
+                            className="rounded-md bg-red-700 px-2 py-1 text-[11px] font-semibold text-white"
+                          >
+                            Yes
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setConfirmDeleteUid(null)}
+                            className="rounded-md border border-red-200 bg-white px-2 py-1 text-[11px] font-semibold text-[#586B5D]"
+                          >
+                            Cancel
+                          </button>
+                        </div>
+                      )
+                    )}
+                  </div>
+                </div>
+
+                {isEditing && renderInlineEditor(member.id, member.name, !sub)}
+              </div>
+            );
+          })}
+        </div>
+      </section>
+
+      {/* Guest / Imported Entries (shown only when present) */}
+      {guestSubmissions.length > 0 && (
+        <section className="rounded-2xl border border-[#EAE1CE] bg-white p-5 space-y-3">
+          <div>
+            <h3 className="font-display text-lg font-semibold text-[#1F3024]">
+              Unassigned Guest Entries ({guestSubmissions.length})
+            </h3>
+            <p className="text-xs text-[#586B5D]">
+              Assign any guest vote to one of the 8 members or remove it.
+            </p>
+          </div>
+          <div className="divide-y divide-[#EAE1CE]/80">
+            {guestSubmissions.map((s) => {
+              const isEditing = editingUid === s.uid;
+              const isConfirmingDelete = confirmDeleteUid === s.uid;
+              const isBusy = busyUid === s.uid;
+              return (
+                <div key={s.uid} className="py-3.5 space-y-3">
+                  <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+                    <div className="space-y-1 min-w-0">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="h-3 w-3 shrink-0 rounded-full bg-[#8A8374]" />
+                        <span className="font-display text-base font-semibold text-[#1F3024]">
+                          {s.participant_name}
+                        </span>
+                        <span className="font-mono text-sm font-semibold text-[#246A42] tabular-nums">
+                          {formatBDT(s.estimated_cost)}
+                        </span>
+                      </div>
+                      <p className="text-xs leading-relaxed text-[#586B5D]">
+                        {Object.entries(s.items)
+                          .map(([id, qty]) => `${itemMap.get(id)?.name || id} ×${qty}`)
+                          .join(', ')}
+                      </p>
+                    </div>
+                    <div className="flex flex-wrap items-center gap-2 shrink-0">
+                      <div className="flex items-center gap-1.5">
+                        <select
+                          aria-label={`Assign ${s.participant_name} to a member`}
+                          value={assignTargets[s.uid] || ''}
+                          onChange={(e) => setAssignTargets((prev) => ({ ...prev, [s.uid]: e.target.value }))}
+                          className="min-h-[34px] rounded-lg border border-[#EAE1CE] bg-[#FFF9EF] px-2 text-xs text-[#1F3024]"
+                        >
+                          <option value="">Assign to…</option>
+                          {participants.map((p) => (
+                            <option key={p.id} value={p.id} disabled={p.has_voted}>
+                              {p.name}{p.has_voted ? ' (voted)' : ''}
+                            </option>
+                          ))}
+                        </select>
+                        <button
+                          type="button"
+                          disabled={isBusy || !assignTargets[s.uid]}
+                          onClick={() => void handleAssign(s.uid)}
+                          className="inline-flex min-h-[34px] items-center gap-1 rounded-lg bg-[#246A42] px-2.5 text-xs font-semibold text-white disabled:opacity-40"
+                        >
+                          <UserCheck className="h-3.5 w-3.5" />
+                          Assign
+                        </button>
+                      </div>
+                      <button
+                        type="button"
+                        disabled={isBusy}
+                        onClick={() => (isEditing ? setEditingUid(null) : startEdit(s.uid, s.items))}
+                        className="inline-flex min-h-[34px] items-center gap-1 rounded-lg border border-[#EAE1CE] bg-white px-2.5 text-xs font-semibold text-[#1F3024] hover:border-[#246A42]"
+                      >
+                        <Pencil className="h-3.5 w-3.5" />
+                        {isEditing ? 'Close' : 'Edit'}
+                      </button>
+                      {!isConfirmingDelete ? (
+                        <button
+                          type="button"
+                          disabled={isBusy}
+                          onClick={() => {
+                            setEditingUid(null);
+                            setConfirmDeleteUid(s.uid);
+                          }}
+                          className="inline-flex min-h-[34px] items-center gap-1 rounded-lg border border-red-200 bg-white px-2.5 text-xs font-semibold text-red-700 hover:bg-red-50"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                          Delete
+                        </button>
+                      ) : (
+                        <div className="flex items-center gap-1.5 rounded-lg border border-red-200 bg-red-50 px-2 py-1">
+                          <span className="text-[11px] font-semibold text-red-800">Sure?</span>
+                          <button
+                            type="button"
+                            disabled={isBusy}
+                            onClick={() => void handleDelete(s.uid, s.participant_name)}
+                            className="rounded-md bg-red-700 px-2 py-1 text-[11px] font-semibold text-white"
+                          >
+                            Yes
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setConfirmDeleteUid(null)}
+                            className="rounded-md border border-red-200 bg-white px-2 py-1 text-[11px] font-semibold text-[#586B5D]"
+                          >
+                            Cancel
+                          </button>
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                  {isEditing && renderInlineEditor(s.uid, s.participant_name, false)}
+                </div>
+              );
+            })}
+          </div>
+        </section>
+      )}
+    </div>
+  );
+}
+
+function AdminSuggestionsManager({
+  suggestions,
+  onChanged,
+  onFeedback,
+}: {
+  suggestions: AdminOverviewPayload['suggestions'];
+  onChanged: () => Promise<void>;
+  onFeedback: (kind: 'ok' | 'err', text: string) => void;
+}) {
+  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
+
+  return (
+    <section className="rounded-2xl border border-[#EAE1CE] bg-white p-5 space-y-3">
+      <h3 className="font-display text-xl font-semibold text-[#1F3024]">
+        Suggested Foods ({suggestions.length})
+      </h3>
+      {suggestions.length === 0 ? (
+        <p className="text-sm text-[#586B5D]">No community suggestions yet.</p>
+      ) : (
+        <div className="divide-y divide-[#EAE1CE]/70">
+          {suggestions.map((sug) => {
+            const confirming = confirmDeleteId === sug.suggestion_id;
+            return (
+              <div key={sug.suggestion_id} className="flex flex-col gap-2 py-3 sm:flex-row sm:items-center sm:justify-between">
+                <div>
+                  <p className="text-sm font-semibold text-[#1F3024]">
+                    {sug.name}{' '}
+                    <span className="font-mono text-xs text-[#246A42]">{formatBDT(sug.estimated_price)}</span>
+                  </p>
+                  <p className="text-xs text-[#586B5D] capitalize">
+                    {sug.category} · {sug.status} · +{sug.upvotes} / -{sug.downvotes}
+                  </p>
+                </div>
+                <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      await api.updateSuggestionStatus(sug.suggestion_id, 'approved', true);
+                      await onChanged();
+                      onFeedback('ok', 'Approved and added to official menu.');
+                    }}
+                    className="min-h-[36px] rounded-lg bg-[#246A42] px-3 text-xs font-semibold text-white"
+                  >
+                    Approve & Add
+                  </button>
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      await api.updateSuggestionStatus(sug.suggestion_id, 'rejected', false);
+                      await onChanged();
+                      onFeedback('ok', 'Suggestion rejected.');
+                    }}
+                    className="min-h-[36px] rounded-lg border border-amber-200 px-3 text-xs font-semibold text-amber-800"
+                  >
+                    Reject
+                  </button>
+                  {!confirming ? (
+                    <button
+                      type="button"
+                      onClick={() => setConfirmDeleteId(sug.suggestion_id)}
+                      className="inline-flex min-h-[36px] items-center gap-1 rounded-lg border border-red-200 px-2.5 text-xs font-semibold text-red-700 hover:bg-red-50"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                      Delete
+                    </button>
+                  ) : (
+                    <div className="flex items-center gap-1.5 rounded-lg border border-red-200 bg-red-50 px-2 py-1">
+                      <span className="text-[11px] font-semibold text-red-800">Sure?</span>
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          await api.deleteAdminSuggestion(sug.suggestion_id);
+                          setConfirmDeleteId(null);
+                          await onChanged();
+                          onFeedback('ok', 'Suggestion deleted.');
+                        }}
+                        className="rounded-md bg-red-700 px-2 py-1 text-[11px] font-semibold text-white"
+                      >
+                        Yes
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setConfirmDeleteId(null)}
+                        className="rounded-md border border-red-200 bg-white px-2 py-1 text-[11px] font-semibold text-[#586B5D]"
+                      >
+                        Cancel
+                      </button>
+                    </div>
+                  )}
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      )}
+    </section>
   );
 }
 
