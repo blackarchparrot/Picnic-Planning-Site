@@ -6,6 +6,7 @@ import { getDatabase, ref, get, onValue, off, type Database } from 'firebase/dat
 export const firebaseConfig = {
   apiKey: 'AIzaSyCH7sYH9rW98PAXKRSH29trEfEk0vCWc2g',
   authDomain: 'ramna-477f6.firebaseapp.com',
+  databaseURL: 'https://ramna-477f6-default-rtdb.firebaseio.com',
   projectId: 'ramna-477f6',
   messagingSenderId: '795555149593',
   appId: '1:795555149593:web:221a65a0ebccc0b02e7788',

@@ -1,6 +1,6 @@
 {
   "schema_version": 3,
-  "version": 9,
+  "version": 10,
   "admin_password_hash": null,
   "settings": {
     "voting_open": true,

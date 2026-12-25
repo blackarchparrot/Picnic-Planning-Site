@@ -213,6 +213,21 @@ export function SunnyAdminPage({ onBackHome, onMenuChanged }: SunnyAdminPageProp
           ))}
         </div>
 
+        {overview && overview.rtdb_status !== 'connected' && (
+          <div className="rounded-2xl border border-amber-300 bg-[#FFF3CC] px-4 py-3 text-xs leading-relaxed text-[#5A4817]">
+            <p className="font-semibold text-[#3F310A]">
+              {overview.rtdb_status === 'error'
+                ? 'Firebase Realtime Database sync error'
+                : 'Firebase Realtime Database is not connected yet'}
+            </p>
+            <p className="mt-0.5">
+              {overview.rtdb_status === 'error'
+                ? overview.rtdb_error || 'Check your Firebase credentials in Secrets.'
+                : 'Data is currently saving to the local server file only (which resets on redeploy). Add FIREBASE_SERVICE_ACCOUNT_JSON or FIREBASE_DATABASE_SECRET in AI Studio Secrets so every vote and edit saves permanently to Firebase (ramna-477f6).'}
+            </p>
+          </div>
+        )}
+
         {feedback && (
           <div
             className={`rounded-xl border px-4 py-2.5 text-xs font-medium ${
@@ -563,6 +578,36 @@ export function SunnyAdminPage({ onBackHome, onMenuChanged }: SunnyAdminPageProp
                   className="min-h-[42px] rounded-xl bg-red-700 px-4 text-xs font-semibold text-white disabled:opacity-40"
                 >
                   Reset
+                </button>
+              </div>
+            </section>
+
+            <section className="rounded-2xl border border-[#EAE1CE] bg-white p-5 space-y-3 lg:col-span-2">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <h3 className="font-display text-lg font-semibold text-[#1F3024]">Firebase Database Sync</h3>
+                  <p className="text-xs text-[#586B5D]">
+                    {overview?.rtdb_status === 'connected'
+                      ? `Connected to ramna-477f6 · Last synced ${overview.rtdb_last_sync_at ? new Date(overview.rtdb_last_sync_at).toLocaleTimeString() : 'just now'}`
+                      : overview?.rtdb_status === 'error'
+                        ? overview.rtdb_error || 'Sync failed — check credentials.'
+                        : 'Waiting for FIREBASE_SERVICE_ACCOUNT_JSON or FIREBASE_DATABASE_SECRET in AI Studio Secrets.'}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={async () => {
+                    try {
+                      await api.syncFirebaseNow();
+                      await loadOverview();
+                      showFeedback('ok', 'Synced all data to Firebase Realtime Database!');
+                    } catch (err) {
+                      showFeedback('err', err instanceof Error ? err.message : 'Firebase sync failed.');
+                    }
+                  }}
+                  className="min-h-[38px] rounded-xl border border-[#246A42] bg-[#EAF4EC] px-3.5 text-xs font-semibold text-[#246A42] hover:bg-[#DCEFE0]"
+                >
+                  Sync to Firebase Now
                 </button>
               </div>
             </section>

@@ -210,6 +210,9 @@ export interface AdminOverviewPayload {
   platter_stats: PlatterStat[];
   budget: BudgetSummary;
   response_count: number;
+  rtdb_status?: 'connected' | 'not_configured' | 'error';
+  rtdb_last_sync_at?: string | null;
+  rtdb_error?: string | null;
 }
 
 // Verified generated image assets

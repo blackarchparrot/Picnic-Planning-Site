@@ -277,4 +277,11 @@ export const api = {
       method: 'POST',
       body: JSON.stringify({ confirmation, clear_suggestions }),
     }, false),
+
+  syncFirebaseNow: () =>
+    requestJson<{ ok: boolean; rtdb_status: string; rtdb_last_sync_at: string | null; rtdb_error: string | null }>(
+      '/api/admin/sync-firebase',
+      { method: 'POST' },
+      false,
+    ),
 };

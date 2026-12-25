@@ -55,6 +55,13 @@ const SESSION_SECRET =
     : crypto.randomBytes(32).toString('hex');
 
 const ENV_ADMIN_PASSWORD = (process.env.SUNNY_ADMIN_PASSWORD || '').trim();
+const FIREBASE_RTDB_URL = (
+  process.env.FIREBASE_RTDB_URL || 'https://ramna-477f6-default-rtdb.firebaseio.com'
+)
+  .trim()
+  .replace(/\/+$/, '');
+const FIREBASE_DATABASE_SECRET = (process.env.FIREBASE_DATABASE_SECRET || '').trim();
+const FIREBASE_SERVICE_ACCOUNT_JSON = (process.env.FIREBASE_SERVICE_ACCOUNT_JSON || '').trim();
 
 const VALID_FOOD_CATEGORIES: FoodCategory[] = [
   'breakfast',
@@ -564,9 +571,270 @@ function withWriteLock<T>(task: () => T | Promise<T>): Promise<T> {
   return next;
 }
 
+// ------------------------------------------------------------------
+// Firebase Realtime Database Cloud Persistence (Spark Plan Compatible)
+// ------------------------------------------------------------------
+
+interface ServiceAccountKey {
+  client_email: string;
+  private_key: string;
+  token_uri?: string;
+}
+
+let cachedServiceAccount: ServiceAccountKey | null | undefined = undefined;
+let cachedGoogleToken: { token: string; expiresAt: number } | null = null;
+
+type RtdbStatus = 'connected' | 'not_configured' | 'error';
+let rtdbStatus: RtdbStatus = 'not_configured';
+let rtdbLastSyncAt: string | null = null;
+let rtdbError: string | null = null;
+let rtdbQueue: Promise<void> = Promise.resolve();
+
+function getServiceAccount(): ServiceAccountKey | null {
+  if (cachedServiceAccount !== undefined) return cachedServiceAccount;
+  if (!FIREBASE_SERVICE_ACCOUNT_JSON) {
+    cachedServiceAccount = null;
+    return null;
+  }
+  try {
+    const parsed = JSON.parse(FIREBASE_SERVICE_ACCOUNT_JSON) as ServiceAccountKey;
+    if (parsed && typeof parsed.client_email === 'string' && typeof parsed.private_key === 'string') {
+      cachedServiceAccount = {
+        client_email: parsed.client_email,
+        private_key: parsed.private_key.replace(/\\n/g, '\n'),
+        token_uri: parsed.token_uri || 'https://oauth2.googleapis.com/token',
+      };
+      return cachedServiceAccount;
+    }
+  } catch (err) {
+    console.error('Invalid FIREBASE_SERVICE_ACCOUNT_JSON:', err instanceof Error ? err.message : err);
+  }
+  cachedServiceAccount = null;
+  return null;
+}
+
+function hasFirebaseCredentials(): boolean {
+  return Boolean(FIREBASE_DATABASE_SECRET || getServiceAccount());
+}
+
+async function getRtdbAuthQuery(): Promise<string> {
+  if (FIREBASE_DATABASE_SECRET) {
+    return `?auth=${encodeURIComponent(FIREBASE_DATABASE_SECRET)}`;
+  }
+  const sa = getServiceAccount();
+  if (!sa) return '';
+
+  if (cachedGoogleToken && cachedGoogleToken.expiresAt > Date.now() + 60_000) {
+    return `?access_token=${encodeURIComponent(cachedGoogleToken.token)}`;
+  }
+
+  const nowSec = Math.floor(Date.now() / 1000);
+  const header = Buffer.from(JSON.stringify({ alg: 'RS256', typ: 'JWT' })).toString('base64url');
+  const claim = Buffer.from(
+    JSON.stringify({
+      iss: sa.client_email,
+      scope:
+        'https://www.googleapis.com/auth/firebase.database https://www.googleapis.com/auth/userinfo.email',
+      aud: sa.token_uri || 'https://oauth2.googleapis.com/token',
+      iat: nowSec,
+      exp: nowSec + 3600,
+    }),
+  ).toString('base64url');
+  const sign = crypto.createSign('RSA-SHA256');
+  sign.update(`${header}.${claim}`);
+  const signature = sign.sign(sa.private_key, 'base64url');
+  const assertion = `${header}.${claim}.${signature}`;
+
+  const tokenResp = await fetch(sa.token_uri || 'https://oauth2.googleapis.com/token', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+    body: new URLSearchParams({
+      grant_type: 'urn:ietf:params:oauth:grant-type:jwt-bearer',
+      assertion,
+    }),
+  });
+  if (!tokenResp.ok) {
+    const body = await tokenResp.text();
+    throw new Error(`Google OAuth token failed (${tokenResp.status}): ${body.slice(0, 180)}`);
+  }
+  const tokenData = (await tokenResp.json()) as { access_token: string; expires_in?: number };
+  cachedGoogleToken = {
+    token: tokenData.access_token,
+    expiresAt: Date.now() + (tokenData.expires_in || 3600) * 1000,
+  };
+  return `?access_token=${encodeURIComponent(cachedGoogleToken.token)}`;
+}
+
+function buildRtdbSnapshot(source: DatabaseSchema): Record<string, unknown> {
+  const foodItemsMap: Record<string, FoodItem> = {};
+  for (const item of source.food_items) foodItemsMap[item.item_id] = item;
+
+  const combosMap: Record<string, CombinationImage> = {};
+  for (const c of source.combination_images) combosMap[c.combo_id] = c;
+
+  const plattersMap: Record<string, PredefinedPlatter> = {};
+  for (const p of source.platters) plattersMap[p.platter_id] = p;
+
+  const participantsMap: Record<string, ParticipantProfile> = {};
+  for (const p of source.participants) participantsMap[p.id] = p;
+
+  return {
+    settings: source.settings,
+    participants: participantsMap,
+    food_items: foodItemsMap,
+    combination_images: combosMap,
+    platters: plattersMap,
+    responses: source.responses,
+    suggestions: source.suggestions,
+    suggestion_votes: source.suggestion_votes,
+    meta: {
+      schema_version: source.schema_version,
+      version: source.version,
+      admin_password_hash: source.admin_password_hash,
+      updated_at: new Date().toISOString(),
+    },
+  };
+}
+
+function parseRtdbSnapshot(raw: Record<string, unknown>, fallback: DatabaseSchema): DatabaseSchema | null {
+  if (!raw || typeof raw !== 'object') return null;
+  const rawFood = raw.food_items;
+  if (!rawFood) return null;
+
+  const foodList: FoodItem[] = Array.isArray(rawFood)
+    ? (rawFood.filter(Boolean) as FoodItem[])
+    : Object.values(rawFood as Record<string, FoodItem>).filter(Boolean);
+  if (foodList.length === 0) return null;
+
+  const rawCombos = raw.combination_images;
+  const comboList: CombinationImage[] = Array.isArray(rawCombos)
+    ? (rawCombos.filter(Boolean) as CombinationImage[])
+    : rawCombos && typeof rawCombos === 'object'
+      ? Object.values(rawCombos as Record<string, CombinationImage>).filter(Boolean)
+      : fallback.combination_images;
+
+  const rawPlatters = raw.platters;
+  const platterList: PredefinedPlatter[] = Array.isArray(rawPlatters)
+    ? (rawPlatters.filter(Boolean) as PredefinedPlatter[])
+    : rawPlatters && typeof rawPlatters === 'object'
+      ? Object.values(rawPlatters as Record<string, PredefinedPlatter>).filter(Boolean)
+      : fallback.platters;
+
+  const rawParticipants = raw.participants;
+  const participantList: ParticipantProfile[] = Array.isArray(rawParticipants)
+    ? (rawParticipants.filter(Boolean) as ParticipantProfile[])
+    : rawParticipants && typeof rawParticipants === 'object'
+      ? Object.values(rawParticipants as Record<string, ParticipantProfile>).filter(Boolean)
+      : fallback.participants;
+
+  const meta = (raw.meta && typeof raw.meta === 'object' ? raw.meta : {}) as {
+    version?: number;
+    admin_password_hash?: string | null;
+  };
+
+  return {
+    schema_version: 3,
+    version: typeof meta.version === 'number' ? meta.version : fallback.version,
+    admin_password_hash:
+      meta.admin_password_hash !== undefined ? meta.admin_password_hash : fallback.admin_password_hash,
+    settings:
+      raw.settings && typeof raw.settings === 'object'
+        ? { ...fallback.settings, ...(raw.settings as Partial<PollSettings>) }
+        : fallback.settings,
+    participants: ensureAllParticipants(participantList),
+    food_items: foodList,
+    combination_images: comboList,
+    platters: platterList,
+    responses:
+      raw.responses && typeof raw.responses === 'object'
+        ? (raw.responses as Record<string, ResponseRecord>)
+        : {},
+    suggestions:
+      raw.suggestions && typeof raw.suggestions === 'object'
+        ? (raw.suggestions as Record<string, StoredSuggestion>)
+        : {},
+    suggestion_votes:
+      raw.suggestion_votes && typeof raw.suggestion_votes === 'object'
+        ? (raw.suggestion_votes as Record<string, StoredSuggestionVote>)
+        : {},
+  };
+}
+
+async function pushDbToFirebaseRtdb(): Promise<void> {
+  if (!hasFirebaseCredentials()) {
+    rtdbStatus = 'not_configured';
+    rtdbError = null;
+    return;
+  }
+  const authQuery = await getRtdbAuthQuery();
+  const payload = buildRtdbSnapshot(db);
+  const res = await fetch(`${FIREBASE_RTDB_URL}/.json${authQuery}`, {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+  });
+  if (!res.ok) {
+    const errText = await res.text();
+    throw new Error(`Firebase RTDB write failed (${res.status}): ${errText.slice(0, 180)}`);
+  }
+  rtdbStatus = 'connected';
+  rtdbLastSyncAt = new Date().toISOString();
+  rtdbError = null;
+}
+
+function enqueueRtdbPush(): void {
+  if (!hasFirebaseCredentials()) return;
+  rtdbQueue = rtdbQueue
+    .then(() => pushDbToFirebaseRtdb())
+    .catch((err) => {
+      rtdbStatus = 'error';
+      rtdbError = err instanceof Error ? err.message : 'Firebase sync error.';
+      console.error('Firebase RTDB sync error:', rtdbError);
+    });
+}
+
+async function initFirebaseRtdbSync(): Promise<void> {
+  if (!hasFirebaseCredentials()) {
+    rtdbStatus = 'not_configured';
+    rtdbError = null;
+    console.log(
+      'Firebase RTDB server credentials not set — saving locally to data/picnic-v2-db.json until FIREBASE_SERVICE_ACCOUNT_JSON or FIREBASE_DATABASE_SECRET is added.',
+    );
+    return;
+  }
+  try {
+    const authQuery = await getRtdbAuthQuery();
+    const res = await fetch(`${FIREBASE_RTDB_URL}/.json${authQuery}`);
+    if (!res.ok) {
+      const errText = await res.text();
+      throw new Error(`Firebase RTDB read failed (${res.status}): ${errText.slice(0, 180)}`);
+    }
+    const remote = (await res.json()) as Record<string, unknown> | null;
+    const hydrated = remote ? parseRtdbSnapshot(remote, db) : null;
+    if (hydrated) {
+      db = hydrated;
+      persistDbSync(db);
+      rtdbStatus = 'connected';
+      rtdbLastSyncAt = new Date().toISOString();
+      rtdbError = null;
+      console.log(
+        `Hydrated state from Firebase RTDB (${FIREBASE_RTDB_URL}): ${db.food_items.length} items, ${Object.keys(db.responses).length} votes.`,
+      );
+    } else {
+      await pushDbToFirebaseRtdb();
+      console.log(`Seeded Firebase RTDB (${FIREBASE_RTDB_URL}) with current menu and members.`);
+    }
+  } catch (err) {
+    rtdbStatus = 'error';
+    rtdbError = err instanceof Error ? err.message : 'Unable to connect to Firebase RTDB.';
+    console.error('Firebase RTDB init error:', rtdbError);
+  }
+}
+
 function commitDb(): void {
   db.version += 1;
   persistDbSync(db);
+  enqueueRtdbPush();
   broadcastLiveUpdate();
 }
 
@@ -815,7 +1083,13 @@ app.get('/api/uploads/:filename', (req: Request, res: Response) => {
 });
 
 app.get('/api/health', (_req: Request, res: Response) => {
-  res.json({ ok: true, version: db.version, admin_configured: isAdminConfigured() });
+  res.json({
+    ok: true,
+    version: db.version,
+    admin_configured: isAdminConfigured(),
+    rtdb_status: rtdbStatus,
+    rtdb_last_sync_at: rtdbLastSyncAt,
+  });
 });
 
 app.get('/api/state', async (req: Request, res: Response) => {
@@ -1242,8 +1516,30 @@ app.get('/api/admin/overview', requireAdmin, (_req: Request, res: Response) => {
     platter_stats: live.platter_stats,
     budget: live.budget,
     response_count: live.response_count,
+    rtdb_status: rtdbStatus,
+    rtdb_last_sync_at: rtdbLastSyncAt,
+    rtdb_error: rtdbError,
   };
   res.json(payload);
+});
+
+app.post('/api/admin/sync-firebase', requireAdmin, async (_req: Request, res: Response) => {
+  if (!hasFirebaseCredentials()) {
+    res.status(400).json({
+      error:
+        'Add FIREBASE_SERVICE_ACCOUNT_JSON or FIREBASE_DATABASE_SECRET in AI Studio Secrets first, then restart.',
+      rtdb_status: 'not_configured',
+    });
+    return;
+  }
+  try {
+    await pushDbToFirebaseRtdb();
+    res.json({ ok: true, rtdb_status: rtdbStatus, rtdb_last_sync_at: rtdbLastSyncAt, rtdb_error: null });
+  } catch (err) {
+    rtdbStatus = 'error';
+    rtdbError = err instanceof Error ? err.message : 'Firebase sync failed.';
+    res.status(502).json({ error: rtdbError, rtdb_status: rtdbStatus });
+  }
 });
 
 // Per-entry vote management for /sunny (supports adding/creating votes for any of the 8 members + editing existing)
@@ -1783,6 +2079,8 @@ app.get('/api/admin/export-csv', requireAdmin, (_req: Request, res: Response) =>
 
 // Start server with Vite dev middleware or built static SPA (supports /sunny SPA route!)
 async function startServer(): Promise<void> {
+  await initFirebaseRtdbSync();
+
   if (!IS_PROD) {
     const { createServer: createViteServer } = await import('vite');
     const vite = await createViteServer({
