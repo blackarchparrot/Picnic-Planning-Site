@@ -1,0 +1,107 @@
+{
+  "entities": {
+    "FoodItem": {
+      "title": "FoodItem",
+      "description": "Configurable food or drink item managed from /sunny.",
+      "type": "object",
+      "properties": {
+        "item_id": { "type": "string", "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "category": {
+          "type": "string",
+          "enum": ["breakfast", "lunch_base", "lunch_protein", "lunch_extra", "drinks", "evening", "dessert"]
+        },
+        "price": { "type": "number" },
+        "description": { "type": "string", "maxLength": 400 },
+        "image_url": { "type": "string", "maxLength": 500 },
+        "max_qty": { "type": "number" },
+        "is_shared": { "type": "boolean" },
+        "active": { "type": "boolean" },
+        "sort_order": { "type": "number" }
+      },
+      "required": ["item_id", "name", "category", "price", "max_qty", "is_shared", "active", "sort_order"]
+    },
+    "CombinationImage": {
+      "title": "CombinationImage",
+      "description": "Uploaded dish photograph matching a selected combination of lunch ingredients.",
+      "type": "object",
+      "properties": {
+        "combo_id": { "type": "string", "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "category": { "type": "string", "enum": ["lunch", "breakfast", "evening", "platter"] },
+        "ingredient_ids": { "type": "array" },
+        "image_url": { "type": "string", "maxLength": 500 },
+        "fallback_image_url": { "type": "string", "maxLength": 500 },
+        "priority": { "type": "number" }
+      },
+      "required": ["combo_id", "name", "category", "ingredient_ids", "image_url", "priority"]
+    },
+    "PredefinedPlatter": {
+      "title": "PredefinedPlatter",
+      "description": "Ready-made lunch platter that populates the interactive plate.",
+      "type": "object",
+      "properties": {
+        "platter_id": { "type": "string", "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "description": { "type": "string", "maxLength": 400 },
+        "ingredient_ids": { "type": "array" },
+        "image_url": { "type": "string", "maxLength": 500 },
+        "price_override": { "type": "number" },
+        "active": { "type": "boolean" },
+        "sort_order": { "type": "number" }
+      },
+      "required": ["platter_id", "name", "ingredient_ids", "active", "sort_order"]
+    },
+    "Response": {
+      "title": "Response",
+      "description": "Unique picnic meal response keyed by Firebase Anonymous UID.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "items": { "type": "object" },
+        "selected_platter_id": { "type": "string", "maxLength": 64 },
+        "estimated_cost": { "type": "number" },
+        "submitted_at": { "type": "string", "format": "date-time" },
+        "updated_at": { "type": "string", "format": "date-time" },
+        "edit_count": { "type": "number" }
+      },
+      "required": ["uid", "items", "estimated_cost", "submitted_at", "updated_at"]
+    },
+    "Suggestion": {
+      "title": "Suggestion",
+      "description": "Community food or drink suggestion proposed by an anonymous participant.",
+      "type": "object",
+      "properties": {
+        "suggestion_id": { "type": "string", "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "uid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "minLength": 2, "maxLength": 100 },
+        "category": { "type": "string", "enum": ["breakfast", "lunch", "evening", "drinks", "dessert", "other"] },
+        "estimated_price": { "type": "number" },
+        "description": { "type": "string", "maxLength": 400 },
+        "status": { "type": "string", "enum": ["pending", "approved", "rejected"] },
+        "created_at": { "type": "string", "format": "date-time" }
+      },
+      "required": ["suggestion_id", "uid", "name", "category", "estimated_price", "status", "created_at"]
+    },
+    "SuggestionVote": {
+      "title": "SuggestionVote",
+      "description": "Deduplicated vote keyed by suggestionId__uid.",
+      "type": "object",
+      "properties": {
+        "suggestion_id": { "type": "string", "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "uid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "vote": { "type": "string", "enum": ["up", "down"] },
+        "updated_at": { "type": "string", "format": "date-time" }
+      },
+      "required": ["suggestion_id", "uid", "vote", "updated_at"]
+    }
+  },
+  "firestore": {
+    "/food_items/{itemId}": { "schema": { "$ref": "#/entities/FoodItem" }, "description": "Catalog of breakfast, lunch, extra, drink, evening, and dessert items." },
+    "/combination_images/{comboId}": { "schema": { "$ref": "#/entities/CombinationImage" }, "description": "Admin-managed combination photographs mapped to ingredient sets." },
+    "/platters/{platterId}": { "schema": { "$ref": "#/entities/PredefinedPlatter" }, "description": "Ready-made lunch platters." },
+    "/responses/{uid}": { "schema": { "$ref": "#/entities/Response" }, "description": "Single unique response per Firebase Anonymous UID." },
+    "/suggestions/{suggestionId}": { "schema": { "$ref": "#/entities/Suggestion" }, "description": "Community food suggestions." },
+    "/suggestion_votes/{voteId}": { "schema": { "$ref": "#/entities/SuggestionVote" }, "description": "Deduplicated votes per suggestion and UID." }
+  }
+}

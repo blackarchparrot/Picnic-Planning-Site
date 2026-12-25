@@ -1,0 +1,218 @@
+{
+  "version": 1,
+  "organizer_code_hash": null,
+  "settings": {
+    "voting_open": true,
+    "public_individual_selections": true,
+    "water_budget": 300,
+    "water_litres": 27,
+    "group_size": 9,
+    "recommended_collection_per_person": 400,
+    "updated_at": "2026-12-25T16:25:55.939Z"
+  },
+  "participants": [
+    {
+      "participant_id": "p-boy-1",
+      "display_name": "Member 1 (Boy)",
+      "group_label": "boy",
+      "role": "participant",
+      "access_code_hash": "65a4a65a0ac34986224118ae2a7d36c7:782dabb9bcb8f9a7403cc3d671cc87770447dbc174bb04ceb992194e9b9de24081a3678e61a74032cd7c8c4b0f2fd0504d471ff3985fa58d752f123c5419786c",
+      "access_code_hint": "••••GHQ",
+      "created_at": "2026-12-25T16:25:55.939Z"
+    },
+    {
+      "participant_id": "p-boy-2",
+      "display_name": "Member 2 (Boy)",
+      "group_label": "boy",
+      "role": "participant",
+      "access_code_hash": "c3b503518f3d3612bed2a433b4c99fc8:30e7a0dada7acde4c5e0d3ca1cf0e02a0f2f4ca235b8d22498239970ee0d893f4182e8236b53086f7f88964602ea004f83af47f8e88f06f6505beb6ab2bc28f5",
+      "access_code_hint": "••••NQY",
+      "created_at": "2026-12-25T16:25:55.939Z"
+    },
+    {
+      "participant_id": "p-boy-3",
+      "display_name": "Member 3 (Boy)",
+      "group_label": "boy",
+      "role": "participant",
+      "access_code_hash": "7f322b8acdd05d878990e7da03e652b0:ce1984396c76f0469c9103a55d909f81e4dbc37b97b9a5828e448e0b39c41c4019349b8da11223237d594daa52aad9e507b1bce02c9058fe621defa0eabe5744",
+      "access_code_hint": "••••8M3",
+      "created_at": "2026-12-25T16:25:55.939Z"
+    },
+    {
+      "participant_id": "p-boy-4",
+      "display_name": "Member 4 (Boy)",
+      "group_label": "boy",
+      "role": "participant",
+      "access_code_hash": "a0dccdaa6e17536150838a19961154ae:f6b43c014d99a65b6500b8417f6dde716d3a633932241e7bf445e1208cd2795592925e5f53708bb30f99f3e47c9065fb30f47fd2234567a29904b31aa9871f5f",
+      "access_code_hint": "••••HC5",
+      "created_at": "2026-12-25T16:25:55.939Z"
+    },
+    {
+      "participant_id": "p-girl-1",
+      "display_name": "Member 5 (Girl)",
+      "group_label": "girl",
+      "role": "participant",
+      "access_code_hash": "16aa19ca4d943fc6a64c97f28c271cd8:8c9efea8e8608775797d8eebd3fb4544b2a1ec2e80872f2b8e941d06d7bca30e8ab3c24fbe0367e9845dbd9345717df19c3f2d0ec05429e293d54ac3caa00b3c",
+      "access_code_hint": "••••EC8",
+      "created_at": "2026-12-25T16:25:55.939Z"
+    },
+    {
+      "participant_id": "p-girl-2",
+      "display_name": "Member 6 (Girl)",
+      "group_label": "girl",
+      "role": "participant",
+      "access_code_hash": "77075d114e5e698a5d89b05192264aae:7225b09dbb48947a3a7191559285caad01af7114db734bdd12d6bab8c5d3903a17c7d854e935a3b0ac641d7e41910042e0e04312cc8a223a086d521c8f9c5bf0",
+      "access_code_hint": "••••AFK",
+      "created_at": "2026-12-25T16:25:55.939Z"
+    },
+    {
+      "participant_id": "p-girl-3",
+      "display_name": "Member 7 (Girl)",
+      "group_label": "girl",
+      "role": "participant",
+      "access_code_hash": "84fb1acda9b3686149a698feeb15febc:acf0165ba1b51a9853dd6382ff92af417ae4b4d29a0e551abfd10ba99ac39a3dcf9d4a205e3108e63abc6945325a665a8479f0a9cef317ffe784640b188dd5b8",
+      "access_code_hint": "••••PCA",
+      "created_at": "2026-12-25T16:25:55.939Z"
+    },
+    {
+      "participant_id": "p-girl-4",
+      "display_name": "Member 8 (Girl)",
+      "group_label": "girl",
+      "role": "participant",
+      "access_code_hash": "d0640e97034ba510183cf722ffd6a7ca:2975f97dd7575c6efb0d7db41635e466525eb1cbf9ee761a6754fd2bf1a203bd3c6b3b52fff1bb08fe85f2370ed343f8c8ccb3f9db29fbde4214e1ebf164bb8e",
+      "access_code_hint": "••••XLA",
+      "created_at": "2026-12-25T16:25:55.939Z"
+    },
+    {
+      "participant_id": "p-girl-5",
+      "display_name": "Member 9 (Girl)",
+      "group_label": "girl",
+      "role": "participant",
+      "access_code_hash": "19c9cec994006e4b5e2d1cc788bfef2a:04a3fa18e48967e5bf24e18d75a7b9761b265d69f5455d076fef633ec7e3df902c790f23d4258020b72bc2e5d0d700c7d456aac98a26e1f33a258bb639a32b22",
+      "access_code_hint": "••••9WB",
+      "created_at": "2026-12-25T16:25:55.939Z"
+    }
+  ],
+  "food_items": [
+    {
+      "item_id": "bread-loaf",
+      "name": "Bread Loaf",
+      "category": "breakfast",
+      "price": 50,
+      "quantity": 4,
+      "is_shared": true,
+      "unit_label": "loaf (shared)",
+      "active": true,
+      "approved": true,
+      "image_key": "breakfast",
+      "description": "Freshly sliced soft milk bread loaves shared across the group."
+    },
+    {
+      "item_id": "egg",
+      "name": "Egg",
+      "category": "breakfast",
+      "price": 20,
+      "quantity": 9,
+      "is_shared": false,
+      "unit_label": "piece",
+      "active": true,
+      "approved": true,
+      "image_key": "breakfast",
+      "description": "Boiled eggs prepared fresh for morning breakfast."
+    },
+    {
+      "item_id": "banana",
+      "name": "Banana",
+      "category": "breakfast",
+      "price": 10,
+      "quantity": 9,
+      "is_shared": false,
+      "unit_label": "piece",
+      "active": true,
+      "approved": true,
+      "image_key": "breakfast",
+      "description": "Ripe sweet bananas packed for an easy park morning bite."
+    },
+    {
+      "item_id": "jam",
+      "name": "Jam",
+      "category": "breakfast",
+      "price": 250,
+      "quantity": 1,
+      "is_shared": true,
+      "unit_label": "jar (shared)",
+      "active": true,
+      "approved": true,
+      "image_key": "breakfast",
+      "description": "One large shared fruit jam jar paired with the breakfast bread loaves."
+    },
+    {
+      "item_id": "juice",
+      "name": "Juice",
+      "category": "breakfast",
+      "price": 30,
+      "quantity": 9,
+      "is_shared": false,
+      "unit_label": "pack",
+      "active": true,
+      "approved": true,
+      "image_key": "drinks",
+      "description": "Chilled morning fruit juice packs for everyone."
+    },
+    {
+      "item_id": "morog-polau",
+      "name": "Morog Polau",
+      "category": "lunch",
+      "price": 160,
+      "quantity": 9,
+      "is_shared": false,
+      "unit_label": "plate",
+      "active": true,
+      "approved": true,
+      "image_key": "morog_polau",
+      "description": "Classic fragrant Dhaka Morog Polau cooked with spiced chicken and chinigura rice."
+    },
+    {
+      "item_id": "drinks",
+      "name": "Drinks",
+      "category": "lunch",
+      "price": 25,
+      "quantity": 9,
+      "is_shared": false,
+      "unit_label": "bottle",
+      "active": true,
+      "approved": true,
+      "image_key": "drinks",
+      "description": "Cold soft drinks served alongside lunch."
+    },
+    {
+      "item_id": "snacks",
+      "name": "Snacks",
+      "category": "evening",
+      "price": 50,
+      "quantity": 9,
+      "is_shared": false,
+      "unit_label": "box",
+      "active": true,
+      "approved": true,
+      "image_key": "snacks",
+      "description": "Crisp savory evening snacks for afternoon adda at Ramna."
+    },
+    {
+      "item_id": "coffee",
+      "name": "Coffee",
+      "category": "evening",
+      "price": 20,
+      "quantity": 9,
+      "is_shared": false,
+      "unit_label": "cup",
+      "active": true,
+      "approved": true,
+      "image_key": "coffee",
+      "description": "Warm freshly made milk coffee to wrap up the picnic."
+    }
+  ],
+  "responses": {},
+  "suggestions": {},
+  "suggestion_votes": {}
+}

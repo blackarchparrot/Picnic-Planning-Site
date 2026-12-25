@@ -1,0 +1,160 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isAdmin() {
+      return isSignedIn() && exists(/databases/$(database)/documents/admins/$(request.auth.uid));
+    }
+
+    function isOwner(uid) {
+      return isSignedIn() && request.auth.uid == uid;
+    }
+
+    function isVotingOpen() {
+      return get(/databases/$(database)/documents/settings/picnic).data.voting_open == true;
+    }
+
+    function isValidResponse(data, uid) {
+      return data.keys().hasAll(['uid', 'items', 'estimated_cost', 'submitted_at', 'updated_at'])
+        && data.keys().hasOnly(['uid', 'items', 'selected_platter_id', 'estimated_cost', 'submitted_at', 'updated_at', 'edit_count'])
+        && data.uid == uid
+        && data.items is map
+        && data.items.size() <= 40
+        && data.estimated_cost is number && data.estimated_cost >= 0 && data.estimated_cost <= 100000
+        && data.submitted_at is timestamp
+        && data.updated_at is timestamp;
+    }
+
+    function isValidSuggestion(data) {
+      return data.keys().hasAll(['suggestion_id', 'uid', 'name', 'category', 'estimated_price', 'status', 'created_at'])
+        && data.keys().hasOnly(['suggestion_id', 'uid', 'name', 'category', 'estimated_price', 'description', 'status', 'created_at'])
+        && isValidId(data.suggestion_id)
+        && data.uid is string && data.uid.size() >= 1 && data.uid.size() <= 128
+        && data.name is string && data.name.size() >= 2 && data.name.size() <= 100
+        && data.category in ['breakfast', 'lunch', 'evening', 'drinks', 'dessert', 'other']
+        && data.estimated_price is number && data.estimated_price >= 0 && data.estimated_price <= 50000
+        && (!('description' in data) || (data.description is string && data.description.size() <= 400))
+        && data.status in ['pending', 'approved', 'rejected']
+        && data.created_at is timestamp;
+    }
+
+    function isValidSuggestionVote(data, voteId) {
+      return data.keys().hasAll(['suggestion_id', 'uid', 'vote', 'updated_at'])
+        && data.keys().hasOnly(['suggestion_id', 'uid', 'vote', 'updated_at'])
+        && isValidId(data.suggestion_id)
+        && isValidId(data.uid)
+        && voteId == data.suggestion_id + '__' + data.uid
+        && data.vote in ['up', 'down']
+        && data.updated_at is timestamp;
+    }
+
+    match /admins/{adminUid} {
+      allow get: if isSignedIn() && isValidId(adminUid) && request.auth.uid == adminUid;
+      allow list, write: if false;
+    }
+
+    match /settings/{settingId} {
+      allow get: if isSignedIn() && isValidId(settingId);
+      allow list: if false;
+      allow write: if isAdmin() && isValidId(settingId);
+    }
+
+    match /food_items/{itemId} {
+      allow get: if isSignedIn() && isValidId(itemId);
+      allow list: if isSignedIn();
+      allow write: if isAdmin() && isValidId(itemId);
+    }
+
+    match /combination_images/{comboId} {
+      allow get: if isSignedIn() && isValidId(comboId);
+      allow list: if isSignedIn();
+      allow write: if isAdmin() && isValidId(comboId);
+    }
+
+    match /platters/{platterId} {
+      allow get: if isSignedIn() && isValidId(platterId);
+      allow list: if isSignedIn();
+      allow write: if isAdmin() && isValidId(platterId);
+    }
+
+    // One unique response per Firebase Anonymous UID
+    match /responses/{uid} {
+      allow get: if isValidId(uid) && (isOwner(uid) || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isSignedIn()
+        && isValidId(uid)
+        && isOwner(uid)
+        && isVotingOpen()
+        && isValidResponse(incoming(), uid)
+        && incoming().submitted_at == request.time
+        && incoming().updated_at == request.time;
+      allow update: if isSignedIn()
+        && isValidId(uid)
+        && isOwner(uid)
+        && isVotingOpen()
+        && isValidResponse(incoming(), uid)
+        && incoming().uid == existing().uid
+        && incoming().submitted_at == existing().submitted_at
+        && incoming().updated_at == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['items', 'selected_platter_id', 'estimated_cost', 'updated_at', 'edit_count']);
+      allow delete: if isAdmin() && isValidId(uid);
+    }
+
+    match /suggestions/{suggestionId} {
+      allow get: if isSignedIn() && isValidId(suggestionId);
+      allow list: if isSignedIn();
+      allow create: if isSignedIn()
+        && isValidId(suggestionId)
+        && isVotingOpen()
+        && isValidSuggestion(incoming())
+        && incoming().uid == request.auth.uid
+        && incoming().status == 'pending'
+        && incoming().created_at == request.time;
+      allow update: if isAdmin() && isValidId(suggestionId);
+      allow delete: if isAdmin() && isValidId(suggestionId);
+    }
+
+    match /suggestion_votes/{voteId} {
+      allow get: if isSignedIn() && isValidId(voteId);
+      allow list: if isSignedIn() && (resource.data.uid == request.auth.uid || isAdmin());
+      allow create: if isSignedIn()
+        && isValidId(voteId)
+        && isVotingOpen()
+        && isValidSuggestionVote(incoming(), voteId)
+        && incoming().uid == request.auth.uid
+        && exists(/databases/$(database)/documents/suggestions/$(incoming().suggestion_id))
+        && incoming().updated_at == request.time;
+      allow update: if isSignedIn()
+        && isValidId(voteId)
+        && isVotingOpen()
+        && isValidSuggestionVote(incoming(), voteId)
+        && incoming().uid == existing().uid
+        && incoming().suggestion_id == existing().suggestion_id
+        && incoming().uid == request.auth.uid
+        && incoming().updated_at == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['vote', 'updated_at']);
+      allow delete: if isSignedIn() && isValidId(voteId) && (existing().uid == request.auth.uid || isAdmin());
+    }
+  }
+}

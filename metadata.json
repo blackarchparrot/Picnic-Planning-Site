@@ -1,0 +1,6 @@
+{
+  "name": "Ramna Picnic Planner",
+  "description": "Plan Together. Choose Together. Enjoy Together. Real-time meal planning, live voting, suggestions, and dynamic budget tracking for the 9-member Ramna Park picnic group.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

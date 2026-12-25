@@ -1,0 +1,77 @@
+@import "tailwindcss";
+
+@theme {
+  --font-display: "Fraunces", Georgia, serif;
+  --font-sans: "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+
+  --color-picnic-cream: #FFF9EF;
+  --color-picnic-white: #FFFFFF;
+  --color-picnic-green: #246A42;
+  --color-picnic-green-soft: #EAF4EC;
+  --color-picnic-sun: #F6C445;
+  --color-picnic-sun-soft: #FFF3CC;
+  --color-picnic-orange: #E97834;
+  --color-picnic-orange-soft: #FFEDE2;
+  --color-picnic-ink: #1F3024;
+  --color-picnic-muted: #586B5D;
+  --color-picnic-border: #EAE1CE;
+}
+
+@layer base {
+  html {
+    font-family: var(--font-sans);
+    background-color: var(--color-picnic-cream);
+    color: var(--color-picnic-ink);
+    scroll-behavior: smooth;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  body {
+    overflow-x: hidden;
+  }
+
+  h1, h2, .font-display {
+    font-family: var(--font-display);
+  }
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+.pb-safe {
+  padding-bottom: max(0.5rem, env(safe-area-inset-bottom));
+}
+
+/* Soft cheerful picnic gingham strip used subtly for the breakfast & evening headers */
+.picnic-gingham {
+  background-image:
+    linear-gradient(90deg, rgba(36, 106, 66, 0.06) 50%, transparent 50%),
+    linear-gradient(rgba(246, 196, 69, 0.08) 50%, transparent 50%);
+  background-size: 26px 26px;
+}
+
+/* Playful porcelain dinner plate rim shadow */
+.dinner-plate-surface {
+  background: radial-gradient(circle at 50% 42%, #ffffff 0%, #ffffff 62%, #f4efe3 70%, #ffffff 74%, #eae2d0 100%);
+  box-shadow:
+    0 20px 45px -18px rgba(31, 48, 36, 0.25),
+    inset 0 2px 6px rgba(255, 255, 255, 0.9),
+    inset 0 -4px 12px rgba(173, 157, 128, 0.16);
+}
+
+.hide-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.hide-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}

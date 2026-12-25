@@ -1,0 +1,601 @@
+{
+  "schema_version": 2,
+  "version": 1,
+  "admin_password_hash": null,
+  "settings": {
+    "voting_open": true,
+    "menu_finalized": false,
+    "allow_multiple_lunch_bases": false,
+    "water_budget": 300,
+    "water_litres": 27,
+    "group_size": 9,
+    "recommended_collection_per_person": 400,
+    "updated_at": "2026-12-25T16:45:46.380Z"
+  },
+  "food_items": [
+    {
+      "item_id": "bread-loaf",
+      "name": "Bread Loaf",
+      "category": "breakfast",
+      "price": 50,
+      "description": "Soft sliced milk bread loaf",
+      "image_url": "/src/assets/images/food_breakfast_spread_1798215700877.jpg",
+      "max_qty": 2,
+      "is_shared": false,
+      "active": true,
+      "sort_order": 1,
+      "planned_qty": 4,
+      "emoji": "🍞"
+    },
+    {
+      "item_id": "egg",
+      "name": "Egg",
+      "category": "breakfast",
+      "price": 20,
+      "description": "Fresh boiled picnic egg",
+      "image_url": "/src/assets/images/food_breakfast_spread_1798215700877.jpg",
+      "max_qty": 2,
+      "is_shared": false,
+      "active": true,
+      "sort_order": 2,
+      "planned_qty": 9,
+      "emoji": "🥚"
+    },
+    {
+      "item_id": "banana",
+      "name": "Banana",
+      "category": "breakfast",
+      "price": 10,
+      "description": "Ripe sweet yellow banana",
+      "image_url": "/src/assets/images/food_breakfast_spread_1798215700877.jpg",
+      "max_qty": 2,
+      "is_shared": false,
+      "active": true,
+      "sort_order": 3,
+      "planned_qty": 9,
+      "emoji": "🍌"
+    },
+    {
+      "item_id": "jam",
+      "name": "Jam Jar",
+      "category": "breakfast",
+      "price": 250,
+      "description": "Shared fruit jam jar for bread",
+      "image_url": "/src/assets/images/food_breakfast_spread_1798215700877.jpg",
+      "max_qty": 1,
+      "is_shared": true,
+      "active": true,
+      "sort_order": 4,
+      "planned_qty": 1,
+      "emoji": "🍓"
+    },
+    {
+      "item_id": "juice",
+      "name": "Juice",
+      "category": "breakfast",
+      "price": 30,
+      "description": "Chilled fruit juice pack",
+      "image_url": "/src/assets/images/food_juice_drinks_1798215700087.jpg",
+      "max_qty": 1,
+      "is_shared": false,
+      "active": true,
+      "sort_order": 5,
+      "planned_qty": 9,
+      "emoji": "🧃"
+    },
+    {
+      "item_id": "base-plain-rice",
+      "name": "Plain Rice",
+      "category": "lunch_base",
+      "price": 40,
+      "description": "Steamed fluffy white rice",
+      "image_url": "/src/assets/images/dish_plain_rice_beef_1798216845213.jpg",
+      "max_qty": 1,
+      "is_shared": false,
+      "active": true,
+      "sort_order": 10,
+      "emoji": "🍚"
+    },
+    {
+      "item_id": "base-pulao",
+      "name": "Pulao",
+      "category": "lunch_base",
+      "price": 80,
+      "description": "Fragrant chinigura ghee pulao",
+      "image_url": "/src/assets/images/dish_chicken_roast_pulao_1798216846903.jpg",
+      "max_qty": 1,
+      "is_shared": false,
+      "active": true,
+      "sort_order": 11,
+      "emoji": "🍛"
+    },
+    {
+      "item_id": "base-fried-rice",
+      "name": "Fried Rice",
+      "category": "lunch_base",
+      "price": 90,
+      "description": "Golden egg & veggie fried rice",
+      "image_url": "/src/assets/images/dish_chinese_platter_1798216844617.jpg",
+      "max_qty": 1,
+      "is_shared": false,
+      "active": true,
+      "sort_order": 12,
+      "emoji": "🍳"
+    },
+    {
+      "item_id": "base-khichuri",
+      "name": "Khichuri",
+      "category": "lunch_base",
+      "price": 90,
+      "description": "Spiced Bengali bhuna khichuri",
+      "image_url": "/src/assets/images/dish_beef_khichuri_1798216843672.jpg",
+      "max_qty": 1,
+      "is_shared": false,
+      "active": true,
+      "sort_order": 13,
+      "emoji": "🥘"
+    },
+    {
+      "item_id": "base-kacchi",
+      "name": "Kacchi Biriyani",
+      "category": "lunch_base",
+      "price": 220,
+      "description": "Classic Dhaka saffron kacchi",
+      "image_url": "/src/assets/images/dish_kacchi_biriyani_1798216842934.jpg",
+      "max_qty": 1,
+      "is_shared": false,
+      "active": true,
+      "sort_order": 14,
+      "emoji": "🍲"
+    },
+    {
+      "item_id": "base-chinese-rice",
+      "name": "Chinese Fried Rice",
+      "category": "lunch_base",
+      "price": 110,
+      "description": "Wok-tossed Chinese fried rice",
+      "image_url": "/src/assets/images/dish_chinese_platter_1798216844617.jpg",
+      "max_qty": 1,
+      "is_shared": false,
+      "active": true,
+      "sort_order": 15,
+      "emoji": "🥢"
+    },
+    {
+      "item_id": "prot-chicken",
+      "name": "Chicken",
+      "category": "lunch_protein",
+      "price": 70,
+      "description": "Homestyle spiced chicken curry",
+      "image_url": "/src/assets/images/food_morog_polau_1798215697551.jpg",
+      "max_qty": 2,
+      "is_shared": false,
+      "active": true,
+      "sort_order": 20,
+      "emoji": "🍗"
+    },
+    {
+      "item_id": "prot-beef",
+      "name": "Beef",
+      "category": "lunch_protein",
+      "price": 110,
+      "description": "Tender slow-cooked beef pieces",
+      "image_url": "/src/assets/images/dish_beef_khichuri_1798216843672.jpg",
+      "max_qty": 2,
+      "is_shared": false,
+      "active": true,
+      "sort_order": 21,
+      "emoji": "🥩"
+    },
+    {
+      "item_id": "prot-egg",
+      "name": "Egg",
+      "category": "lunch_protein",
+      "price": 25,
+      "description": "Boiled or fried picnic egg",
+      "image_url": "/src/assets/images/dish_plain_rice_beef_1798216845213.jpg",
+      "max_qty": 2,
+      "is_shared": false,
+      "active": true,
+      "sort_order": 22,
+      "emoji": "🥚"
+    },
+    {
+      "item_id": "prot-chicken-roast",
+      "name": "Chicken Roast",
+      "category": "lunch_protein",
+      "price": 95,
+      "description": "Glossy biye-bari chicken roast",
+      "image_url": "/src/assets/images/dish_chicken_roast_pulao_1798216846903.jpg",
+      "max_qty": 2,
+      "is_shared": false,
+      "active": true,
+      "sort_order": 23,
+      "emoji": "🍗"
+    },
+    {
+      "item_id": "prot-chicken-fry",
+      "name": "Chicken Fry",
+      "category": "lunch_protein",
+      "price": 75,
+      "description": "Crispy golden fried chicken",
+      "image_url": "/src/assets/images/dish_chinese_platter_1798216844617.jpg",
+      "max_qty": 2,
+      "is_shared": false,
+      "active": true,
+      "sort_order": 24,
+      "emoji": "🍗"
+    },
+    {
+      "item_id": "prot-beef-curry",
+      "name": "Beef Curry",
+      "category": "lunch_protein",
+      "price": 120,
+      "description": "Rich Dhaka-style beef bhuna",
+      "image_url": "/src/assets/images/dish_plain_rice_beef_1798216845213.jpg",
+      "max_qty": 2,
+      "is_shared": false,
+      "active": true,
+      "sort_order": 25,
+      "emoji": "🥘"
+    },
+    {
+      "item_id": "prot-grilled-chicken",
+      "name": "Grilled Chicken",
+      "category": "lunch_protein",
+      "price": 110,
+      "description": "Smoky spiced grilled quarter",
+      "image_url": "/src/assets/images/dish_chicken_roast_pulao_1798216846903.jpg",
+      "max_qty": 2,
+      "is_shared": false,
+      "active": true,
+      "sort_order": 26,
+      "emoji": "🔥"
+    },
+    {
+      "item_id": "ext-salad",
+      "name": "Salad",
+      "category": "lunch_extra",
+      "price": 20,
+      "description": "Fresh cucumber, tomato & lime",
+      "image_url": "/src/assets/images/dish_dessert_salad_extras_1798216846817.jpg",
+      "max_qty": 2,
+      "is_shared": false,
+      "active": true,
+      "sort_order": 30,
+      "emoji": "🥗"
+    },
+    {
+      "item_id": "ext-fries",
+      "name": "French Fries",
+      "category": "lunch_extra",
+      "price": 40,
+      "description": "Crispy salted potato fries",
+      "image_url": "/src/assets/images/dish_dessert_salad_extras_1798216846817.jpg",
+      "max_qty": 2,
+      "is_shared": false,
+      "active": true,
+      "sort_order": 31,
+      "emoji": "🍟"
+    },
+    {
+      "item_id": "ext-chicken-wings",
+      "name": "Crispy Wings",
+      "category": "lunch_extra",
+      "price": 60,
+      "description": "Crunchy spiced appetizer bites",
+      "image_url": "/src/assets/images/dish_chinese_platter_1798216844617.jpg",
+      "max_qty": 2,
+      "is_shared": false,
+      "active": true,
+      "sort_order": 32,
+      "emoji": "🍗"
+    },
+    {
+      "item_id": "ext-vegetable",
+      "name": "Vegetable",
+      "category": "lunch_extra",
+      "price": 30,
+      "description": "Lightly sautéed mixed veggies",
+      "image_url": "/src/assets/images/dish_dessert_salad_extras_1798216846817.jpg",
+      "max_qty": 2,
+      "is_shared": false,
+      "active": true,
+      "sort_order": 33,
+      "emoji": "🥦"
+    },
+    {
+      "item_id": "ext-pickles",
+      "name": "Pickles",
+      "category": "lunch_extra",
+      "price": 15,
+      "description": "Tangy mango achar side",
+      "image_url": "/src/assets/images/dish_dessert_salad_extras_1798216846817.jpg",
+      "max_qty": 2,
+      "is_shared": false,
+      "active": true,
+      "sort_order": 34,
+      "emoji": "🫙"
+    },
+    {
+      "item_id": "ext-sauce",
+      "name": "Sauce",
+      "category": "lunch_extra",
+      "price": 10,
+      "description": "Sweet chili & garlic dip",
+      "image_url": "/src/assets/images/dish_dessert_salad_extras_1798216846817.jpg",
+      "max_qty": 2,
+      "is_shared": false,
+      "active": true,
+      "sort_order": 35,
+      "emoji": "🌶️"
+    },
+    {
+      "item_id": "drk-soft",
+      "name": "Soft Drinks",
+      "category": "drinks",
+      "price": 25,
+      "description": "Chilled sparkling cola or citrus",
+      "image_url": "/src/assets/images/food_juice_drinks_1798215700087.jpg",
+      "max_qty": 2,
+      "is_shared": false,
+      "active": true,
+      "sort_order": 40,
+      "emoji": "🥤"
+    },
+    {
+      "item_id": "drk-water",
+      "name": "Water Bottle",
+      "category": "drinks",
+      "price": 20,
+      "description": "Extra chilled personal water bottle",
+      "image_url": "/src/assets/images/food_juice_drinks_1798215700087.jpg",
+      "max_qty": 2,
+      "is_shared": false,
+      "active": true,
+      "sort_order": 41,
+      "emoji": "💧"
+    },
+    {
+      "item_id": "drk-juice",
+      "name": "Mango Juice",
+      "category": "drinks",
+      "price": 30,
+      "description": "Cold mango nectar drink",
+      "image_url": "/src/assets/images/food_juice_drinks_1798215700087.jpg",
+      "max_qty": 2,
+      "is_shared": false,
+      "active": true,
+      "sort_order": 42,
+      "emoji": "🥭"
+    },
+    {
+      "item_id": "snacks",
+      "name": "Snacks",
+      "category": "evening",
+      "price": 50,
+      "description": "Crispy singara, samosa & chutney box",
+      "image_url": "/src/assets/images/food_evening_snacks_1798215700737.jpg",
+      "max_qty": 2,
+      "is_shared": false,
+      "active": true,
+      "sort_order": 50,
+      "planned_qty": 9,
+      "emoji": "🥟"
+    },
+    {
+      "item_id": "coffee",
+      "name": "Coffee",
+      "category": "evening",
+      "price": 20,
+      "description": "Hot creamy milk coffee cup",
+      "image_url": "/src/assets/images/food_coffee_cups_1798215700738.jpg",
+      "max_qty": 2,
+      "is_shared": false,
+      "active": true,
+      "sort_order": 51,
+      "planned_qty": 9,
+      "emoji": "☕"
+    }
+  ],
+  "combination_images": [
+    {
+      "combo_id": "combo-pulao-roast-egg",
+      "name": "Pulao + Chicken Roast + Egg",
+      "category": "lunch",
+      "ingredient_ids": [
+        "base-pulao",
+        "prot-chicken-roast",
+        "prot-egg"
+      ],
+      "image_url": "/src/assets/images/dish_chicken_roast_pulao_1798216846903.jpg",
+      "fallback_image_url": "/src/assets/images/food_morog_polau_1798215697551.jpg",
+      "priority": 10
+    },
+    {
+      "combo_id": "combo-pulao-chicken",
+      "name": "Pulao + Chicken",
+      "category": "lunch",
+      "ingredient_ids": [
+        "base-pulao",
+        "prot-chicken"
+      ],
+      "image_url": "/src/assets/images/food_morog_polau_1798215697551.jpg",
+      "fallback_image_url": "/src/assets/images/dish_chicken_roast_pulao_1798216846903.jpg",
+      "priority": 9
+    },
+    {
+      "combo_id": "combo-khichuri-beef",
+      "name": "Khichuri + Beef",
+      "category": "lunch",
+      "ingredient_ids": [
+        "base-khichuri",
+        "prot-beef"
+      ],
+      "image_url": "/src/assets/images/dish_beef_khichuri_1798216843672.jpg",
+      "fallback_image_url": "/src/assets/images/dish_beef_khichuri_1798216843672.jpg",
+      "priority": 10
+    },
+    {
+      "combo_id": "combo-khichuri-beef-curry",
+      "name": "Khichuri + Beef Curry",
+      "category": "lunch",
+      "ingredient_ids": [
+        "base-khichuri",
+        "prot-beef-curry"
+      ],
+      "image_url": "/src/assets/images/dish_beef_khichuri_1798216843672.jpg",
+      "fallback_image_url": "/src/assets/images/dish_beef_khichuri_1798216843672.jpg",
+      "priority": 10
+    },
+    {
+      "combo_id": "combo-kacchi",
+      "name": "Kacchi Biriyani",
+      "category": "lunch",
+      "ingredient_ids": [
+        "base-kacchi"
+      ],
+      "image_url": "/src/assets/images/dish_kacchi_biriyani_1798216842934.jpg",
+      "fallback_image_url": "/src/assets/images/dish_kacchi_biriyani_1798216842934.jpg",
+      "priority": 8
+    },
+    {
+      "combo_id": "combo-rice-beef-egg",
+      "name": "Plain Rice + Beef Curry + Egg",
+      "category": "lunch",
+      "ingredient_ids": [
+        "base-plain-rice",
+        "prot-beef-curry",
+        "prot-egg"
+      ],
+      "image_url": "/src/assets/images/dish_plain_rice_beef_1798216845213.jpg",
+      "fallback_image_url": "/src/assets/images/dish_plain_rice_beef_1798216845213.jpg",
+      "priority": 10
+    },
+    {
+      "combo_id": "combo-chinese-chicken",
+      "name": "Chinese Fried Rice + Chicken Fry",
+      "category": "lunch",
+      "ingredient_ids": [
+        "base-chinese-rice",
+        "prot-chicken-fry"
+      ],
+      "image_url": "/src/assets/images/dish_chinese_platter_1798216844617.jpg",
+      "fallback_image_url": "/src/assets/images/dish_chinese_platter_1798216844617.jpg",
+      "priority": 10
+    },
+    {
+      "combo_id": "combo-fried-rice-chicken",
+      "name": "Fried Rice + Chicken Fry",
+      "category": "lunch",
+      "ingredient_ids": [
+        "base-fried-rice",
+        "prot-chicken-fry"
+      ],
+      "image_url": "/src/assets/images/dish_chinese_platter_1798216844617.jpg",
+      "fallback_image_url": "/src/assets/images/dish_chinese_platter_1798216844617.jpg",
+      "priority": 9
+    }
+  ],
+  "platters": [
+    {
+      "platter_id": "platter-morog-pulao",
+      "name": "Morog Pulao Platter",
+      "description": "Fragrant ghee pulao crowned with chicken roast, egg, salad, and a chilled soft drink.",
+      "ingredient_ids": [
+        "base-pulao",
+        "prot-chicken-roast",
+        "prot-egg",
+        "ext-salad",
+        "drk-soft"
+      ],
+      "image_url": "/src/assets/images/food_morog_polau_1798215697551.jpg",
+      "price_override": 185,
+      "active": true,
+      "sort_order": 1
+    },
+    {
+      "platter_id": "platter-beef-khichuri",
+      "name": "Beef Khichuri Platter",
+      "description": "Comforting bhuna khichuri paired with rich beef curry, tangy pickles, and salad.",
+      "ingredient_ids": [
+        "base-khichuri",
+        "prot-beef-curry",
+        "ext-pickles",
+        "ext-salad"
+      ],
+      "image_url": "/src/assets/images/dish_beef_khichuri_1798216843672.jpg",
+      "price_override": 220,
+      "active": true,
+      "sort_order": 2
+    },
+    {
+      "platter_id": "platter-kacchi",
+      "name": "Kacchi Biriyani Platter",
+      "description": "Classic Dhaka kacchi biriyani served with egg, cucumber salad, and cold drink.",
+      "ingredient_ids": [
+        "base-kacchi",
+        "prot-egg",
+        "ext-salad",
+        "drk-soft"
+      ],
+      "image_url": "/src/assets/images/dish_kacchi_biriyani_1798216842934.jpg",
+      "price_override": 260,
+      "active": true,
+      "sort_order": 3
+    },
+    {
+      "platter_id": "platter-chinese",
+      "name": "Chinese Platter",
+      "description": "Chinese fried rice, crispy chicken fry, golden fries, vegetable, and chili sauce.",
+      "ingredient_ids": [
+        "base-chinese-rice",
+        "prot-chicken-fry",
+        "ext-fries",
+        "ext-vegetable",
+        "ext-sauce"
+      ],
+      "image_url": "/src/assets/images/dish_chinese_platter_1798216844617.jpg",
+      "price_override": 240,
+      "active": true,
+      "sort_order": 4
+    },
+    {
+      "platter_id": "platter-chicken-rice",
+      "name": "Chicken Rice Platter",
+      "description": "Fluffy plain rice, spiced chicken curry, egg, fresh salad, and pickle.",
+      "ingredient_ids": [
+        "base-plain-rice",
+        "prot-chicken",
+        "prot-egg",
+        "ext-salad",
+        "ext-pickles"
+      ],
+      "image_url": "/src/assets/images/dish_plain_rice_beef_1798216845213.jpg",
+      "price_override": 155,
+      "active": true,
+      "sort_order": 5
+    },
+    {
+      "platter_id": "platter-special-mixed",
+      "name": "Special Mixed Platter",
+      "description": "Festive feast with pulao, chicken roast, beef curry, egg, fries, salad, and drink.",
+      "ingredient_ids": [
+        "base-pulao",
+        "prot-chicken-roast",
+        "prot-beef-curry",
+        "prot-egg",
+        "ext-fries",
+        "ext-salad",
+        "drk-soft"
+      ],
+      "image_url": "/src/assets/images/dish_chicken_roast_pulao_1798216846903.jpg",
+      "price_override": 320,
+      "active": true,
+      "sort_order": 6
+    }
+  ],
+  "responses": {},
+  "suggestions": {},
+  "suggestion_votes": {}
+}

@@ -1,0 +1,59 @@
+{
+  "rules": {
+    ".read": false,
+    ".write": false,
+    "settings": {
+      ".read": true,
+      ".write": "auth != null && root.child('admins').child(auth.uid).val() === true"
+    },
+    "food_items": {
+      ".read": true,
+      ".write": "auth != null && root.child('admins').child(auth.uid).val() === true",
+      "$itemId": {
+        ".validate": "newData.hasChildren(['item_id', 'name', 'category', 'price']) && newData.child('price').isNumber() && newData.child('price').val() >= 0 && (!newData.hasChild('image_url') || newData.child('image_url').isString())"
+      }
+    },
+    "combination_images": {
+      ".read": true,
+      ".write": "auth != null && root.child('admins').child(auth.uid).val() === true",
+      "$comboId": {
+        ".validate": "newData.hasChildren(['combo_id', 'name', 'ingredient_ids', 'image_url']) && newData.child('image_url').isString()"
+      }
+    },
+    "platters": {
+      ".read": true,
+      ".write": "auth != null && root.child('admins').child(auth.uid).val() === true",
+      "$platterId": {
+        ".validate": "newData.hasChildren(['platter_id', 'name', 'ingredient_ids']) && (!newData.hasChild('image_url') || newData.child('image_url').isString())"
+      }
+    },
+    "responses": {
+      ".read": "auth != null && root.child('admins').child(auth.uid).val() === true",
+      "$uid": {
+        ".read": "auth != null && (auth.uid === $uid || root.child('admins').child(auth.uid).val() === true)",
+        ".write": "auth != null && auth.uid === $uid && root.child('settings/voting_open').val() === true",
+        ".validate": "newData.hasChildren(['uid', 'items', 'estimated_cost', 'updated_at']) && newData.child('uid').val() === $uid && newData.child('estimated_cost').isNumber() && newData.child('estimated_cost').val() >= 0"
+      }
+    },
+    "suggestions": {
+      ".read": true,
+      "$suggestionId": {
+        ".write": "auth != null && (root.child('admins').child(auth.uid).val() === true || (!data.exists() && root.child('settings/voting_open').val() === true && newData.child('uid').val() === auth.uid && newData.child('status').val() === 'pending'))",
+        ".validate": "newData.hasChildren(['suggestion_id', 'uid', 'name', 'category', 'estimated_price', 'status']) && newData.child('name').isString() && newData.child('name').val().length >= 2 && newData.child('name').val().length <= 100"
+      }
+    },
+    "suggestion_votes": {
+      ".read": true,
+      "$suggestionId": {
+        "$uid": {
+          ".write": "auth != null && auth.uid === $uid && root.child('settings/voting_open').val() === true && root.child('suggestions').child($suggestionId).exists()",
+          ".validate": "!newData.exists() || (newData.child('vote').val() === 'up' || newData.child('vote').val() === 'down')"
+        }
+      }
+    },
+    "admins": {
+      ".read": "auth != null && root.child('admins').child(auth.uid).val() === true",
+      ".write": false
+    }
+  }
+}
