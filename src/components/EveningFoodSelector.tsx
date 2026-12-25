@@ -1,18 +1,28 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { motion } from 'framer-motion';
-import { Minus, Plus } from 'lucide-react';
-import type { FoodItem } from '../shared/types';
+import { Minus, Plus, Users } from 'lucide-react';
+import type { FoodItem, FoodStat } from '../shared/types';
 import { formatBDT } from '../shared/types';
 
 interface EveningFoodSelectorProps {
   items: FoodItem[];
+  foodStats: FoodStat[];
   selectedQty: Record<string, number>;
+  totalParticipants: number;
   votingOpen: boolean;
   onChangeQty: (item: FoodItem, delta: number) => void;
 }
 
-export function EveningFoodSelector({ items, selectedQty, votingOpen, onChangeQty }: EveningFoodSelectorProps) {
+export function EveningFoodSelector({
+  items,
+  foodStats,
+  selectedQty,
+  totalParticipants,
+  votingOpen,
+  onChangeQty,
+}: EveningFoodSelectorProps) {
   const [failedImages, setFailedImages] = useState<Set<string>>(() => new Set());
+  const statsMap = useMemo(() => new Map(foodStats.map((s) => [s.item_id, s])), [foodStats]);
   const eveningItems = items.filter((i) => i.category === 'evening' || i.category === 'dessert');
   const eveningTotal = eveningItems.reduce((acc, i) => acc + (selectedQty[i.item_id] || 0) * i.price, 0);
 
@@ -37,6 +47,9 @@ export function EveningFoodSelector({ items, selectedQty, votingOpen, onChangeQt
         {eveningItems.map((item) => {
           const qty = selectedQty[item.item_id] || 0;
           const active = qty > 0;
+          const stat = statsMap.get(item.item_id);
+          const votes = stat?.votes ?? 0;
+          const pct = Math.max(0, Math.min(100, stat?.percentage ?? 0));
           return (
             <motion.div
               key={item.item_id}
@@ -79,6 +92,23 @@ export function EveningFoodSelector({ items, selectedQty, votingOpen, onChangeQt
                     </span>
                   </div>
                   <p className="text-[11px] text-[#586B5D] line-clamp-1">{item.description}</p>
+                  <div className="mt-1.5 space-y-1">
+                    <div className="flex items-center justify-between font-mono text-[11px] tabular-nums">
+                      <span className={`inline-flex items-center gap-1 ${votes > 0 ? 'font-bold text-[#246A42]' : 'text-[#738277]'}`}>
+                        <Users className="h-3 w-3" />
+                        {votes}/{totalParticipants} {votes === 1 ? 'vote' : 'votes'}
+                      </span>
+                      {votes > 0 && <span className="text-[#586B5D]">{Math.round(pct)}%</span>}
+                    </div>
+                    <div className="h-1.5 w-full overflow-hidden rounded-full bg-[#EAF4EC]">
+                      <motion.div
+                        initial={false}
+                        animate={{ scaleX: pct / 100 }}
+                        transition={{ duration: 0.35, ease: [0.16, 1, 0.3, 1] }}
+                        className="h-full origin-left rounded-full bg-[#246A42]"
+                      />
+                    </div>
+                  </div>
                 </div>
 
                 <div className="flex items-center justify-between">

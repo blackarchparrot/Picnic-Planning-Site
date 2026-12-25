@@ -1,13 +1,15 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { motion } from 'framer-motion';
-import { Check } from 'lucide-react';
-import type { FoodItem, PredefinedPlatter } from '../shared/types';
+import { Check, Users } from 'lucide-react';
+import type { FoodItem, PlatterStat, PredefinedPlatter } from '../shared/types';
 import { computePlatterPrice, formatBDT } from '../shared/types';
 
 interface PlatterSelectorProps {
   platters: PredefinedPlatter[];
   foodItems: FoodItem[];
+  platterStats: PlatterStat[];
   activePlatterId: string | null;
+  totalParticipants: number;
   votingOpen: boolean;
   onSelectPlatter: (platter: PredefinedPlatter) => void;
 }
@@ -15,12 +17,15 @@ interface PlatterSelectorProps {
 export function PlatterSelector({
   platters,
   foodItems,
+  platterStats,
   activePlatterId,
+  totalParticipants,
   votingOpen,
   onSelectPlatter,
 }: PlatterSelectorProps) {
   const [failedImages, setFailedImages] = useState<Set<string>>(() => new Set());
   const itemNameMap = new Map(foodItems.map((i) => [i.item_id, i.name]));
+  const statsMap = useMemo(() => new Map(platterStats.map((s) => [s.platter_id, s])), [platterStats]);
 
   if (platters.length === 0) return null;
 
@@ -42,6 +47,9 @@ export function PlatterSelector({
           const isSelected = activePlatterId === platter.platter_id;
           const totalPrice = computePlatterPrice(platter, foodItems);
           const ingredientNames = platter.ingredient_ids.map((id) => itemNameMap.get(id) || id).filter(Boolean);
+          const stat = statsMap.get(platter.platter_id);
+          const votes = stat?.votes ?? 0;
+          const pct = Math.max(0, Math.min(100, stat?.percentage ?? 0));
 
           return (
             <motion.article
@@ -90,6 +98,24 @@ export function PlatterSelector({
                   <p className="mt-2.5 text-[11px] font-medium text-[#586B5D]">
                     Includes: <span className="text-[#1F3024]">{ingredientNames.join(', ')}</span>
                   </p>
+
+                  <div className="mt-3 space-y-1">
+                    <div className="flex items-center justify-between font-mono text-[11px] tabular-nums">
+                      <span className={`inline-flex items-center gap-1 ${votes > 0 ? 'font-bold text-[#246A42]' : 'text-[#738277]'}`}>
+                        <Users className="h-3 w-3" />
+                        {votes}/{totalParticipants} {votes === 1 ? 'vote' : 'votes'}
+                      </span>
+                      {votes > 0 && <span className="text-[#586B5D]">{Math.round(pct)}%</span>}
+                    </div>
+                    <div className="h-1.5 w-full overflow-hidden rounded-full bg-[#EAF4EC]">
+                      <motion.div
+                        initial={false}
+                        animate={{ scaleX: pct / 100 }}
+                        transition={{ duration: 0.35, ease: [0.16, 1, 0.3, 1] }}
+                        className="h-full origin-left rounded-full bg-[#246A42]"
+                      />
+                    </div>
+                  </div>
                 </div>
 
                 <button

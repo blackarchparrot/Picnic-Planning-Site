@@ -1,13 +1,15 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
-import { Minus, Plus, RotateCcw } from 'lucide-react';
-import type { FoodItem } from '../shared/types';
+import { Minus, Plus, RotateCcw, Users } from 'lucide-react';
+import type { FoodItem, FoodStat } from '../shared/types';
 import { formatBDT } from '../shared/types';
 
 interface BreakfastBucketProps {
   items: FoodItem[];
+  foodStats: FoodStat[];
   selectedQty: Record<string, number>;
   groupSize: number;
+  totalParticipants: number;
   votingOpen: boolean;
   onChangeQty: (item: FoodItem, delta: number) => void;
   onClearBreakfast: () => void;
@@ -21,8 +23,10 @@ interface FlyingChip {
 
 export function BreakfastBucket({
   items,
+  foodStats,
   selectedQty,
   groupSize,
+  totalParticipants,
   votingOpen,
   onChangeQty,
   onClearBreakfast,
@@ -31,6 +35,7 @@ export function BreakfastBucket({
   const [flyingChips, setFlyingChips] = useState<FlyingChip[]>([]);
   const [failedImages, setFailedImages] = useState<Set<string>>(() => new Set());
 
+  const statsMap = useMemo(() => new Map(foodStats.map((s) => [s.item_id, s])), [foodStats]);
   const breakfastItems = items.filter((i) => i.category === 'breakfast');
   const selectedList = breakfastItems
     .map((item) => ({ item, qty: selectedQty[item.item_id] || 0 }))
@@ -221,6 +226,9 @@ export function BreakfastBucket({
           const qty = selectedQty[item.item_id] || 0;
           const isPicked = qty > 0;
           const atMax = qty >= item.max_qty;
+          const stat = statsMap.get(item.item_id);
+          const votes = stat?.votes ?? 0;
+          const pct = Math.max(0, Math.min(100, stat?.percentage ?? 0));
 
           return (
             <motion.div
@@ -269,6 +277,23 @@ export function BreakfastBucket({
                     ? `Shared · split ÷${groupSize}`
                     : `Max ${item.max_qty} per person`}
                 </p>
+
+                <div className="mt-2 w-full space-y-1">
+                  <div className="flex items-center justify-center gap-1 font-mono text-[11px] tabular-nums">
+                    <Users className={`h-3 w-3 ${votes > 0 ? 'text-[#246A42]' : 'text-[#9BA69E]'}`} />
+                    <span className={votes > 0 ? 'font-bold text-[#246A42]' : 'text-[#738277]'}>
+                      {votes}/{totalParticipants} {votes === 1 ? 'vote' : 'votes'}
+                    </span>
+                  </div>
+                  <div className="h-1.5 w-full overflow-hidden rounded-full bg-[#EAF4EC]">
+                    <motion.div
+                      initial={false}
+                      animate={{ scaleX: pct / 100 }}
+                      transition={{ duration: 0.35, ease: [0.16, 1, 0.3, 1] }}
+                      className="h-full origin-left rounded-full bg-[#246A42]"
+                    />
+                  </div>
+                </div>
               </button>
 
               <div className="mt-3 flex items-center justify-between gap-1.5 border-t border-[#EAE1CE]/70 pt-2.5">

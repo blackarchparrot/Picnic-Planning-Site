@@ -385,8 +385,10 @@ export default function App() {
             {activeTab === 'breakfast' && (
               <BreakfastBucket
                 items={state.food_items}
+                foodStats={state.food_stats}
                 selectedQty={selectedQty}
                 groupSize={state.settings.group_size}
+                totalParticipants={state.total_participants}
                 votingOpen={state.settings.voting_open}
                 onChangeQty={handleChangeQty}
                 onClearBreakfast={() => handleClearCategory(['breakfast'])}
@@ -397,10 +399,12 @@ export default function App() {
               <>
                 <InteractiveLunchPlate
                   items={state.food_items}
+                  foodStats={state.food_stats}
                   combinationImages={state.combination_images}
                   selectedQty={selectedQty}
                   activePlatterName={activePlatterName}
                   allowMultipleBases={state.settings.allow_multiple_lunch_bases}
+                  totalParticipants={state.total_participants}
                   votingOpen={state.settings.voting_open}
                   onSelectBase={handleSelectBase}
                   onChangeQty={handleChangeQty}
@@ -412,7 +416,9 @@ export default function App() {
                 <PlatterSelector
                   platters={state.platters}
                   foodItems={state.food_items}
+                  platterStats={state.platter_stats}
                   activePlatterId={activePlatterId}
+                  totalParticipants={state.total_participants}
                   votingOpen={state.settings.voting_open}
                   onSelectPlatter={handleSelectPlatter}
                 />
@@ -422,7 +428,9 @@ export default function App() {
             {activeTab === 'evening' && (
               <EveningFoodSelector
                 items={state.food_items}
+                foodStats={state.food_stats}
                 selectedQty={selectedQty}
+                totalParticipants={state.total_participants}
                 votingOpen={state.settings.voting_open}
                 onChangeQty={handleChangeQty}
               />
